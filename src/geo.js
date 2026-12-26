@@ -120,6 +120,72 @@ export function polyFill(buf, flat, y, uvScale, col) {
   // ShapeUtils bekerja di bidang xy; di dunia kita y-bidang = z, jadi urutan dibalik agar menghadap atas
   for (const t of tris) buf.tri(base + t[0], base + t[2], base + t[1]);
 }
+// pecah mesh/instanced berat per petak, agar frustum culling (layar dan bayangan) membuang yang tak terlihat;
+// yang ringan dibiarkan utuh supaya jumlah draw call tidak membengkak
+export function chunkify(root, cell = 128, minTris = 25000) {
+  const jobs = [];
+  root.traverse(o => {
+    if (!o.isMesh || !o.parent) return;
+    const g = o.geometry, t = (g.index ? g.index.count : g.attributes.position.count) / 3 * (o.isInstancedMesh ? o.count : 1);
+    if (t >= minTris) jobs.push(o);
+  });
+  for (const o of jobs) o.isInstancedMesh ? splitInstanced(o, cell) : splitMesh(o, cell);
+}
+const key = (x, z, cell) => Math.floor(x / cell) + ',' + Math.floor(z / cell);
+function copyFlags(a, b) { b.castShadow = a.castShadow; b.receiveShadow = a.receiveShadow; b.renderOrder = a.renderOrder; b.name = a.name; }
+function splitMesh(o, cell) {
+  const g = o.geometry;
+  o.updateMatrix();
+  if (!g.index || !o.matrix.equals(new THREE.Matrix4())) return;
+  if (!g.boundingSphere) g.computeBoundingSphere();
+  if (g.boundingSphere.radius < cell * .75) return;
+  const idx = g.index.array, pos = g.attributes.position.array, buckets = new Map();
+  for (let t = 0; t < idx.length; t += 3) {
+    const a = idx[t] * 3, b = idx[t + 1] * 3, c = idx[t + 2] * 3;
+    const k = key((pos[a] + pos[b] + pos[c]) / 3, (pos[a + 2] + pos[b + 2] + pos[c + 2]) / 3, cell);
+    let arr = buckets.get(k); if (!arr) buckets.set(k, arr = []);
+    arr.push(idx[t], idx[t + 1], idx[t + 2]);
+  }
+  if (buckets.size < 2) return;
+  const names = Object.keys(g.attributes);
+  for (const tri of buckets.values()) {
+    const remap = new Map(), out = {}, ni = new Array(tri.length);
+    for (const n of names) out[n] = [];
+    for (let i = 0; i < tri.length; i++) {
+      const v = tri[i];
+      let j = remap.get(v);
+      if (j === undefined) {
+        j = remap.size; remap.set(v, j);
+        for (const n of names) { const A = g.attributes[n], s = A.itemSize; for (let q = 0; q < s; q++) out[n].push(A.array[v * s + q]); }
+      }
+      ni[i] = j;
+    }
+    const ng = new THREE.BufferGeometry();
+    for (const n of names) { const A = g.attributes[n]; ng.setAttribute(n, new THREE.BufferAttribute(new A.array.constructor(out[n]), A.itemSize, A.normalized)); }
+    ng.setIndex(ni); ng.computeBoundingSphere();
+    const m = new THREE.Mesh(ng, o.material); copyFlags(o, m); o.parent.add(m);
+  }
+  o.parent.remove(o); g.dispose();
+}
+function splitInstanced(o, cell) {
+  if (o.count < 24) return;
+  const m = new THREE.Matrix4(), buckets = new Map();
+  for (let i = 0; i < o.count; i++) {
+    o.getMatrixAt(i, m);
+    const k = key(m.elements[12], m.elements[14], cell);
+    let arr = buckets.get(k); if (!arr) buckets.set(k, arr = []); arr.push(i);
+  }
+  if (buckets.size < 2) return;
+  const c = new THREE.Color();
+  for (const list of buckets.values()) {
+    const im = new THREE.InstancedMesh(o.geometry, o.material, list.length);
+    list.forEach((i, j) => { o.getMatrixAt(i, m); im.setMatrixAt(j, m); if (o.instanceColor) { o.getColorAt(i, c); im.setColorAt(j, c); } });
+    im.position.copy(o.position); im.quaternion.copy(o.quaternion); im.scale.copy(o.scale);
+    copyFlags(o, im); im.computeBoundingSphere(); o.parent.add(im);
+  }
+  o.parent.remove(o);
+}
+
 export function pointInPoly(x, z, p) {
   let c = false;
   for (let i = 0, j = p.length / 2 - 1; i < p.length / 2; j = i++) {

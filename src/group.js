@@ -4,11 +4,15 @@ import { Rider } from './rider.js';
 import { Ride } from './physics.js';
 
 /* Rombongan: teman bersepeda mengikuti jejak pemain (bukan garis lurus), jadi ikut belok di jalan.
-   Formasi: satu di samping kanan (arah tengah jalan, karena lajur kiri), lainnya berbaris di belakang.
-   Mereka mengayuh, ganti gigi sendiri, mengerem, dan menapakkan kaki saat pemain berhenti. */
+   Urutan hidup: sesekali ada yang menyalip teman di depannya, menyalip pemain lalu memimpin di depan,
+   atau mengendur kembali ke belakang. Saat pemain melambat/berhenti semua ikut berhenti.
+   Mereka mengayuh, ganti gigi sendiri, mengerem, dan menapakkan kaki saat berhenti. */
 
 // [jarak di belakang pemain sepanjang jejak, geser ke kanan] (meter); barisan belakang di luar kamera belakang (3.3 m)
-export const SLOTS = [[.4, 1.15], [4.1, .1], [4.4, 1.25], [6.6, .1], [6.9, 1.25], [9.1, .1]];
+export const BEHIND = [[.4, 1.15], [4.1, .1], [4.4, 1.25], [6.6, .1], [6.9, 1.25], [9.1, .1]];
+// di depan pemain (jarak negatif), paling banyak 3 orang
+export const AHEAD = [[-3.4, .15], [-3.7, 1.25], [-5.9, .6]];
+export const MAX_BUDDIES = BEHIND.length;
 
 export function cloneBikeAssets(pristine, manifest) {
   const scene = pristine.clone(true);
@@ -55,6 +59,9 @@ function nameLabel(text) {
   return sp;
 }
 
+// angka acak tetap per nama (watak: suka ngebut atau santai)
+function seed(name) { let h = 2166136261; for (const ch of name) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); return (h >>> 0) / 4294967296; }
+
 export class Buddy {
   constructor(person, bikeAssets, riderAssets, scene) {
     this.name = person.name;
@@ -64,13 +71,17 @@ export class Buddy {
     this.rider.attach(this.bike);
     this.ride = new Ride({ x: 0, z: 0, h: 0 }, this.bike);
     this.pedal = false; this.shiftT = 0;
+    this.slot = BEHIND[0]; this.lat = this.slot[1]; this.man = null;
+    this.zeal = .35 + seed(person.name) * .65;          // semangat menyalip
+    this.phase = seed(person.name + '~') * 6.28;
+    this.near = true;
     this.label = nameLabel(person.name);
     scene.add(this.label);
   }
 
   place(x, z, h) {
     Object.assign(this.ride, { x, z, h, v: 0, steer: 0, leanA: 0, crankW: 0 });
-    this.rider.stop = 1; this.pedal = false;
+    this.rider.stop = 1; this.pedal = false; this.man = null; this.lat = this.slot[1];
     this.sync(0, 0);
   }
 
@@ -80,8 +91,12 @@ export class Buddy {
     this.bike.root.traverse(n => { if (n.isMesh) (Array.isArray(n.material) ? n.material : [n.material]).forEach(m => m.dispose()); });
   }
 
-  step(dt, lead, trail, slot, colliders, radius, others) {
-    const r = this.ride, b = this.bike, [back, lat] = slot;
+  step(dt, lead, trail, colliders, radius, others, t) {
+    const r = this.ride, b = this.bike, back = this.slot[0];
+    // geser lajur pelan-pelan (menyalip lewat kanan, lalu kembali ke tempatnya); sedikit goyang biar hidup
+    const latT = (this.man ? this.man.lat : this.slot[1]) + (lead.v > 2 ? Math.sin(t * .37 + this.phase) * .12 : 0);
+    this.lat += Math.max(-dt * 1.1, Math.min(dt * 1.1, latT - this.lat));
+    const lat = this.lat;
     const T = trail.at(lead.x, lead.z, lead.h, back);
     const tx = T[0] - T[3] * lat, tz = T[1] + T[2] * lat;
     const fx = Math.cos(r.h), fz = -Math.sin(r.h);
@@ -91,25 +106,26 @@ export class Buddy {
       this.place(tx, tz, Math.atan2(-T[3], T[2])); r.v = lead.v; this.rider.stop = 0; return;
     }
 
-    // kecepatan: kejar posisi di formasi
+    // kecepatan: kejar posisi di formasi; saat menyalip boleh lebih kencang
     const e = (tx - r.x) * fx + (tz - r.z) * fz;
-    let vd = lead.v + Math.max(-3, Math.min(6, e)) * .75;
+    const up = this.man ? 7 : 5;
+    let vd = lead.v + Math.max(-3, Math.min(up, e)) * (this.man ? .7 : .6);
     vd = Math.min(vd, lead.v + Math.sqrt(2 * 3.5 * Math.max(0, e - .3)));   // sempat mengerem sebelum melewati tempatnya
     if (lead.v < .15 && e < .9) vd = 0;
     for (const o of others) {
       if (o === r) continue;
       const dx = o.x - r.x, dz = o.z - r.z, ahead = dx * fx + dz * fz, side = Math.abs(dx * -fz + dz * fx);
-      if (ahead > 0 && ahead < 1.9 && side < .8) vd = Math.min(vd, o.v * (ahead < 1.1 ? .6 : .95));
+      if (ahead > 0 && ahead < 1.9 && side < .75) vd = Math.min(vd, o.v * (ahead < 1.1 ? .6 : .95));
     }
-    vd = Math.max(0, Math.min(11, vd));
-    const a = vd > r.v ? Math.min(1.6, (vd - r.v) * 1.5) : Math.max(-7, (vd - r.v) * 7);
+    vd = Math.max(0, Math.min(11.5, vd));
+    const a = vd > r.v ? Math.min(this.man ? 2.2 : 1.6, (vd - r.v) * 1.5) : Math.max(-7, (vd - r.v) * 7);
     if (a > .05 || (vd > .5 && Math.abs(vd - r.v) < .35)) this.pedal = true;
     else if (a < -.25 || vd < .2) this.pedal = false;
     r.v = Math.max(0, r.v + a * dt);
 
-    // kemudi: kejar titik di depan sepanjang jejak (pure pursuit)
+    // kemudi: kejar titik di depan dirinya sendiri sepanjang jejak (pure pursuit); posisinya ≈ back + e
     const Ld = Math.max(2.2, r.v * 1.1);
-    const A = trail.at(lead.x, lead.z, lead.h, back - Ld);
+    const A = trail.at(lead.x, lead.z, lead.h, back + Math.max(-4, e) - Ld);
     const lx = A[0] - A[3] * lat - r.x, lz = A[1] + A[2] * lat - r.z;
     const alpha = Math.atan2(fz * lx - fx * lz, fx * lx + fz * lz);
     const cmd = r.v > .2 ? Math.max(-.5, Math.min(.5, Math.atan(2 * b.wheelbase * Math.sin(alpha) / Ld))) : r.steer * .9;
@@ -136,11 +152,111 @@ export class Buddy {
   sync(dt, wheelW) {
     const r = this.ride, b = this.bike;
     b.root.position.set(r.x, 0, r.z); b.root.rotation.y = r.h;
-    b.animate(dt, { wheelW, frontW: wheelW, crankW: r.crankW, steer: r.steer * 1.4 });
+    b.animate(dt, { wheelW, frontW: wheelW, crankW: r.crankW, steer: r.steer * 1.4, chain: this.near });
     this.rider.update(Math.max(dt, 1e-3), { v: r.v, pedalling: this.pedal });
     b.lean.rotation.x = r.leanA - .11 * (this.rider.footDown || 0);
     this.label.position.set(r.x, 2.05 * this.rider.s, r.z);
   }
+}
+
+// x di depan y menurut arah hadap y?
+const aheadOf = (x, y) => (x.x - y.x) * Math.cos(y.h) - (x.z - y.z) * Math.sin(y.h);
+
+/* Pengatur rombongan: menyimpan urutan (pemain = 'P') dan memutuskan siapa menyalip siapa. */
+export class Group {
+  constructor() { this.list = []; this.order = ['P']; this.next = 6; this.t = 0; this.turn = 0; this.lastH = null; }
+
+  set(buddies) {
+    this.list = buddies.slice(0, MAX_BUDDIES);
+    this.order = ['P', ...this.list];
+    this.next = 5 + Math.random() * 4;
+    this.assign();
+  }
+
+  assign() {
+    const p = this.order.indexOf('P');
+    this.order.slice(0, p).reverse().forEach((b, k) => { b.slot = AHEAD[k]; });
+    this.order.slice(p + 1).forEach((b, k) => { b.slot = BEHIND[k]; });
+  }
+
+  // urutan kembali ke awal (titik kumpul)
+  reset() { this.order = ['P', ...this.list]; for (const b of this.list) b.man = null; this.assign(); }
+
+  rideOf(o, lead) { return o === 'P' ? lead : o.ride; }
+
+  move(b, to) {
+    const o = this.order; o.splice(o.indexOf(b), 1); o.splice(to, 0, b); this.assign();
+  }
+
+  plan(dt, lead) {
+    // seberapa tajam pemain berbelok (rad/detik, dihaluskan)
+    if (this.lastH != null) {
+      let dh = lead.h - this.lastH; dh = Math.atan2(Math.sin(dh), Math.cos(dh));
+      this.turn += (Math.abs(dh) / Math.max(dt, 1e-3) - this.turn) * Math.min(1, dt * 4);
+    }
+    this.lastH = lead.h;
+    const p = this.order.indexOf('P');
+
+    // selesaikan manuver yang sedang jalan
+    for (const b of this.list) {
+      const m = b.man; if (!m) continue;
+      m.time += dt;
+      const tr = this.rideOf(m.target, lead);
+      const done = m.drop ? aheadOf(b.ride, tr) < -1.4 : aheadOf(b.ride, tr) > 1.6;
+      if (done || m.time > 14 || lead.v < 1) b.man = null;
+    }
+
+    // pemain menikung: yang di depan tidak tahu belokannya, jadi mundur ke belakang pemain
+    if (p > 0 && this.turn > .35 && lead.v > 1) {
+      const front = this.order.slice(0, p);
+      this.order = ['P', ...front, ...this.order.slice(p + 1)];
+      for (const b of front) b.man = { target: 'P', lat: 1.9, drop: true, time: 0 };
+      this.assign();
+      return;
+    }
+
+    const cruising = lead.v > 2.6 && this.turn < .12;
+    if (!cruising) { this.next = Math.max(this.next, 2.5); return; }
+    this.next -= dt;
+    if (this.next > 0 || this.list.some(b => b.man)) return;
+    this.next = 5 + Math.random() * 9;
+
+    const r = Math.random();
+    if (p > 0 && r < .3) {
+      // yang memimpin di depan mengendur ke belakang pemain
+      const b = this.order[p - 1];
+      this.move(b, p);
+      b.man = { target: 'P', lat: 1.9, drop: true, time: 0 };
+      return;
+    }
+    // pilih yang menyalip (yang bersemangat lebih sering), lalu salip satu orang di depannya
+    const cand = this.list.filter(b => {
+      const i = this.order.indexOf(b), front = this.order[i - 1];
+      if (!front) return false;
+      if (front === 'P' && p >= AHEAD.length) return false;
+      return b.ride.v > 1.5;
+    });
+    if (!cand.length) return;
+    let sum = cand.reduce((s, b) => s + b.zeal, 0), pick = Math.random() * sum, b = cand[0];
+    for (const c of cand) { pick -= c.zeal; if (pick <= 0) { b = c; break; } }
+    const i = this.order.indexOf(b), front = this.order[i - 1];
+    const fl = front === 'P' ? 0 : front.lat;
+    this.move(b, i - 1);
+    b.man = { target: front, lat: Math.min(2.6, Math.max(fl, b.lat) + 1.25), time: 0 };
+  }
+
+  step(dt, lead, trail, colliders, radius, camPos) {
+    this.t += dt;
+    this.plan(dt, lead);
+    const others = [lead, ...this.list.map(b => b.ride)];
+    for (const b of this.list) {
+      b.near = !camPos || Math.hypot(b.ride.x - camPos.x, b.ride.z - camPos.z) < 14;
+      b.step(dt, lead, trail, colliders, radius, others, this.t);
+    }
+    separate(lead, this.list);
+  }
+
+  get leaders() { return this.order.indexOf('P'); }
 }
 
 // dorong saling menjauh bila terlalu dekat (pemain digeser lebih sedikit)

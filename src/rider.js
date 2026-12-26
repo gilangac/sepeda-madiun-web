@@ -147,15 +147,19 @@ export class Rider {
     const gL = V(), gR = V(); this.gripPoints(gL, gR);
     const handDir = V(.55, -.83, 0).normalize();
     const wL = gL.clone().addScaledVector(handDir, -.075 * s), wR = gR.clone().addScaledVector(handDir, -.075 * s);
-    const wMid = wL.clone().add(wR).multiplyScalar(.5);
-    const reach = (D.upper + D.fore) * s * .9, tl = (D.torso - .03) * s;
+    // kedua tangan harus terjangkau (saat setang dibelokkan grip luar maju jauh)
+    const reach = (D.upper + D.fore) * s * .92, tl = (D.torso - .03) * s, shz = D.shoulder_half * s;
     const pelvisTilt = .55;
     const pelvisUp = V(Math.sin(pelvisTilt), Math.cos(pelvisTilt), 0);
     const waist = hip.clone().addScaledVector(pelvisUp, D.pelvis_to_waist * s);
+    const far = m => {
+      const x = waist.x + Math.sin(m) * tl, y = waist.y + Math.cos(m) * tl;
+      return Math.max(Math.hypot(wL.x - x, wL.y - y, wL.z + shz - waist.z), Math.hypot(wR.x - x, wR.y - y, wR.z - shz - waist.z));
+    };
     let lo = .05, hi = 1.45;
     for (let k = 0; k < 22; k++) {
-      const m = (lo + hi) / 2, sh = waist.clone().add(V(Math.sin(m) * tl, Math.cos(m) * tl, 0));
-      if (sh.distanceTo(wMid) > reach) lo = m; else hi = m;
+      const m = (lo + hi) / 2;
+      if (far(m) > reach) lo = m; else hi = m;
     }
     const phi = (lo + hi) / 2, tDir = V(Math.sin(phi), Math.cos(phi), 0);
     const fwd = V(1, 0, 0), P = this.p;

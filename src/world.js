@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
-import { TAU, canvasTex, rng, noise, GeoBuf, ribbon, disc, polyFill } from './geo.js';
+import { TAU, canvasTex, rng, noise, GeoBuf, ribbon, disc, polyFill, chunkify } from './geo.js';
 import { buildKit } from './kit.js';
 
 const TEX = {};
@@ -33,7 +33,7 @@ function textures() {
 }
 
 /* ---------- dunia ---------- */
-export function buildWorld(map, scene, renderer) {
+export function buildWorld(map, scene, renderer, opt = {}) {
   const T = textures();
   const R = map.area.r;
   const group = new THREE.Group();
@@ -126,23 +126,24 @@ export function buildWorld(map, scene, renderer) {
   const extra = buildKit(map, group, roadDist);
 
   // pohon
-  const trees = buildTrees(map.trees);
+  const trees = buildTrees(map.trees, opt.lite ? 1 : 2);
   group.add(trees);
 
   // lampu jalan & lampu lalu lintas
   group.add(buildLamps(map.lamps));
   group.add(buildSignals(map.signals));
+  chunkify(group, opt.chunk || 128);
 
   return { group, colliders: buildColliders(map, extra), roadIndex: buildRoadIndex(map) };
 }
 
-function buildTrees(list) {
+function buildTrees(list, detail = 2) {
   const g = new THREE.Group();
   const trunkG = new THREE.CylinderGeometry(.16, .26, 3.2, 7); trunkG.translate(0, 1.6, 0);
   const blobs = [];
   const r = rng(5);
   for (const [x, y, z, s] of [[0, 4.7, 0, 2.3], [1.5, 4.2, .7, 1.7], [-1.4, 4.4, -.8, 1.8], [.3, 5.7, -.4, 1.6], [-.6, 4.1, 1.4, 1.5], [1, 5.2, -1.2, 1.4], [-1.2, 5.4, .6, 1.3]]) {
-    let b = new THREE.IcosahedronGeometry(s, 2);
+    let b = new THREE.IcosahedronGeometry(s, detail);
     b.deleteAttribute('normal'); b.deleteAttribute('uv'); b = mergeVertices(b);
     const p = b.attributes.position, uv = [];
     for (let i = 0; i < p.count; i++) {

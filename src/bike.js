@@ -236,7 +236,7 @@ export class Bike {
   }
 
   /* ---------- animasi per frame ---------- */
-  animate(dt, { wheelW, frontW, crankW, steer }) {
+  animate(dt, { wheelW, frontW, crankW, steer, chain = true }) {
     this.crankA += crankW * dt;
     for (const o of this.spinRear) o.rotation.z -= wheelW * dt;
     for (const o of this.spinFront) o.rotation.z -= frontW * dt;
@@ -247,12 +247,13 @@ export class Bike {
     if (Math.abs(gt - gp) > 1e-3) this.gearPos += Math.sign(gt - gp) * Math.min(Math.abs(gt - gp), dt * 3.2);
     else this.gearPos = gt;
     const key = this.ringN + ':' + this.gearPos.toFixed(3);
-    if (key !== this.key) { this.key = key; this.solve(); this.updateRD(); }
+    if (key !== this.key) { this.key = key; this.solve(); this.updateRD(); this.chainDirty = true; }
     const v = crankW * this.crR;
     this.chainS -= v * dt;
+    if (v !== 0) this.chainDirty = true;
     if (this.part.Cassette) this.part.Cassette.rotation.z -= v / this.cogR * dt;
     if (this.part.Jockey_Upper) this.part.Jockey_Upper.rotation.z += v / this.rig.jockey_r * dt;
     if (this.part.Jockey_Lower) this.part.Jockey_Lower.rotation.z -= v / this.rig.jockey_r * dt;
-    this.updateChain();
+    if (this.chainDirty && chain) { this.updateChain(); this.chainDirty = false; }
   }
 }
