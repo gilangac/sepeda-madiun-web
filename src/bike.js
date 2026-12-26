@@ -59,6 +59,7 @@ export class Bike {
     this.buildChain();
     this.applyCfg(cfg);
     this.crankA = 0; this.chainS = 0;
+    const pr = this.pos0.Pedal_Right; this.crankLevel = pr ? Math.atan2(pr.y, pr.x) : 0;   // sudut engkol saat kedua pedal rata
     this.gearPos = this.gearTarget = this.clampGear(cfg.gear ?? 6);
     this.key = '';
   }

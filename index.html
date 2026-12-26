@@ -15,6 +15,13 @@
   #tl{position:fixed;top:14px;left:14px;padding:10px 14px;max-width:min(60vw,420px)}
   #area{font-size:12px;color:var(--mut)}
   #street{font-size:18px;font-weight:650;min-height:24px}
+  #style{font-size:12px;color:var(--acc);font-variant-numeric:tabular-nums}
+  #combo{position:fixed;left:50%;top:128px;transform:translateX(-50%);text-align:center;pointer-events:none;opacity:0;transition:opacity .25s;text-shadow:0 2px 8px rgba(0,0,0,.65);font-variant-numeric:tabular-nums;white-space:nowrap}
+  #combo.show{opacity:1}
+  #comboA{font-size:26px;font-weight:750;line-height:1.15}
+  #comboB{font-size:16px;font-weight:650;color:var(--acc)}
+  #combo.good #comboA{color:var(--acc)}
+  #combo.bad #comboA{color:#ff9a86}
   #tr{position:fixed;top:14px;right:14px;padding:10px 14px;text-align:right;min-width:170px}
   #spd{font-size:44px;font-weight:700;line-height:1;font-variant-numeric:tabular-nums}
   #spd+small{color:var(--mut);margin-left:4px}
@@ -27,13 +34,22 @@
   #bl{position:fixed;left:14px;bottom:14px;padding:8px 10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;max-width:calc(100vw - 230px)}
   #bl label{color:var(--mut);font-size:12px}
   #mini{position:fixed;right:14px;bottom:14px;width:190px;height:190px;border-radius:50%;border:2px solid rgba(255,255,255,.25);box-shadow:0 6px 24px rgba(0,0,0,.35);background:#2a2d2a}
-  #attr{position:fixed;right:216px;bottom:10px;font-size:11px;color:rgba(255,255,255,.75);text-shadow:0 1px 2px #000}
+  #attr{pointer-events:none;position:fixed;right:216px;bottom:10px;font-size:11px;color:rgba(255,255,255,.75);text-shadow:0 1px 2px #000}
   #help{position:fixed;left:50%;top:14px;transform:translateX(-50%);padding:10px 16px;font-size:13px;color:var(--mut);text-align:center}
   #help b{color:var(--fg);font-weight:600}
   #help.hide{display:none}
   #touch{display:none;position:fixed;inset:auto 0 0 0;pointer-events:none}
   #touch button{pointer-events:auto;touch-action:none;position:fixed;bottom:220px;width:76px;height:76px;border-radius:50%;font-size:15px;font-weight:650;background:rgba(14,17,22,.55)}
+  #touch small{display:block;font-size:10px;font-weight:500;color:var(--mut);line-height:1}
+  #touch .hop{right:184px}
+  #touch .up{bottom:304px;font-size:14px}
+  #touch .bel{left:184px}
+  @media (max-width:480px){#touch .hop{right:16px;bottom:304px}#touch .bel{left:auto;right:100px;bottom:304px}#combo{top:190px}}
   #touch button.on{background:rgba(44,90,160,.8)}
+  /* HP tegak: panel bawah satu baris yang bisa digeser, minimap di atasnya */
+  @media (pointer:coarse) and (max-width:480px){#bl{flex-wrap:nowrap;overflow-x:auto;max-width:calc(100vw - 28px);scrollbar-width:none}#bl>*{flex:none}#mini{width:130px;height:130px;bottom:80px}#attr{right:auto;left:14px;bottom:70px;max-width:210px}}
+  /* HP lanskap: minimap dan tombol lebih kecil supaya tombol gigi tidak tertutup */
+  @media (pointer:coarse) and (max-height:480px){#mini{width:124px;height:124px}#attr{right:150px}#bl{max-width:calc(100vw - 166px)}#touch button{width:68px;height:68px;bottom:146px;font-size:13px}#touch .up{bottom:220px}#combo{top:12px}#comboA{font-size:21px}#comboB{font-size:14px}}
   #toast{position:fixed;left:50%;top:70px;transform:translateX(-50%);padding:10px 14px;max-width:min(90vw,420px);font-size:13px;text-align:center;display:none;z-index:5}
   #toast.show{display:block}
   @media (pointer:coarse){#touch{display:block}#help{display:none}}
@@ -51,7 +67,8 @@
 <body>
 <canvas id="c"></canvas>
 
-<div id="tl" class="card"><div id="area">Madiun</div><div id="street"></div></div>
+<div id="tl" class="card"><div id="area">Madiun</div><div id="street"></div><div id="style"></div></div>
+<div id="combo"><div id="comboA"></div><div id="comboB"></div></div>
 <div id="tr" class="card">
   <div><span id="spd">0</span><small>km/j</small></div>
   <div id="cad">0 rpm</div>
@@ -59,13 +76,14 @@
   <div id="gearRow"><button id="gDown" aria-label="Turun gigi">−</button><button id="gUp" aria-label="Naik gigi">+</button></div>
 </div>
 <div id="help" class="card">
-  <b>W/↑</b> kayuh · <b>Shift</b> sprint · <b>A D/← →</b> belok · <b>S/↓/Spasi</b> rem · <b>B</b> kayuh mundur · <b>Q E</b> gigi · <b>C</b> kamera (belakang, dekat, jauh, samping, mata) · <b>geser layar</b> putar kamera · <b>roda</b> zoom · <b>klik 2×</b> kamera awal · <b>M</b> suara · <b>R</b> ke titik kumpul · <b>F</b> layar penuh · <b>H</b> sembunyikan
+  <b>W/↑</b> kayuh · <b>Shift</b> sprint · <b>A D/← →</b> belok · <b>S/↓</b> rem, tahan saat berhenti untuk mundur · <b>Spasi</b> lompat · <b>X</b> tahan untuk wheelie · <b>T</b> turun / naik sepeda (lalu <b>W S</b> menuntun) · <b>G</b> semua turun / naik · <b>K</b> bel · <b>B</b> kayuh mundur · <b>Q E</b> gigi · <b>C</b> kamera (belakang, dekat, jauh, samping, mata) · <b>geser layar</b> putar kamera · <b>roda</b> zoom · <b>klik 2×</b> kamera awal · <b>M</b> suara · <b>R</b> ke titik kumpul · <b>F</b> layar penuh · <b>H</b> sembunyikan
 </div>
 <div id="bl" class="card">
   <label for="rider">Sepeda</label><select id="rider"></select>
   <button id="bCam">Kamera: Belakang</button>
   <button id="bSound">Suara: mati</button>
   <button id="bGroup">Rombongan</button>
+  <button id="bAllWalk">Semua turun</button>
   <button id="bMeet" style="display:none">Ke titik kumpul</button>
   <button id="bFull">Layar penuh</button>
 </div>
@@ -76,7 +94,11 @@
 <div id="touch">
   <button data-t="left" style="left:16px">◀</button>
   <button data-t="right" style="left:100px">▶</button>
-  <button data-t="brake" style="right:100px">Rem</button>
+  <button data-t="brake" style="right:100px">Rem<small>mundur</small></button>
+  <button data-t="hop" class="hop">Lompat</button>
+  <button data-t="wheelie" class="up" style="left:16px">Wheelie</button>
+  <button data-t="bell" class="bel">Bel</button>
+  <button data-t="walk" id="bWalk" class="up" style="left:100px">Turun</button>
   <button data-t="pedal" style="right:16px">Kayuh</button>
 </div>
 <div id="load"><h1>Sepeda Madiun</h1><div id="loadBar"><div id="loadFill"></div></div><div id="loadTxt">Memuat…</div></div>

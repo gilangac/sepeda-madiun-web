@@ -2,6 +2,9 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { TAU, canvasTex, rng, noise, GeoBuf, ribbon, disc, polyFill, chunkify } from './geo.js';
 import { buildKit } from './kit.js';
+import { placeBumps, buildBumps } from './bumps.js';
+import { buildRoute } from './route.js';
+import { planSignals, buildSignals } from './signals.js';
 import { wetRoad, weather, lawn } from './surface.js';
 import { buildTrees, buildGrass, buildDrift, buildBirds } from './nature.js';
 
@@ -127,8 +130,13 @@ export function buildWorld(map, scene, renderer, opt = {}) {
   const roadDist = buildRoadDist(map);
   const kit = new THREE.Group(); group.add(kit);
   const extra = buildKit(map, kit, roadDist);
+  // tiang lampu merah: pohon dan lampu jalan yang menutupinya disingkirkan
+  const sig = planSignals(map);
+  const clear = (x, z, d) => !sig.list.some(q => { const a = (x - q.px) * q.ux + (z - q.pz) * q.uz, b = (z - q.pz) * q.ux - (x - q.px) * q.uz; return a > -14 && a < d && Math.abs(b) < d; }) && !sig.zebras.some(q => [q.a, q.b].some(e => Math.hypot(e[0] - x, e[1] - z) < 1.8));
+  map.trees = map.trees.filter(([x, z]) => clear(x, z, 4)); map.lamps = map.lamps.filter(([x, z]) => clear(x, z, 1.2));
+  for (const q of sig.list) extra.push({ circle: [q.px, q.pz, .14] });
   kit.traverse(o => { if (o.isMesh && o.material.vertexColors && !o.material.transparent && !o.material.alphaTest) weather(o.material); });
-  buildKerbs(map, group, roadDist);
+  buildKerbs(map, group, roadDist, sig.zebras);
 
   // pohon
   const trees = buildTrees(map.trees, opt.lite);
@@ -136,20 +144,22 @@ export function buildWorld(map, scene, renderer, opt = {}) {
 
   // lampu jalan & lampu lalu lintas
   group.add(buildLamps(map.lamps));
-  group.add(buildSignals(map.signals));
+  const bumps = placeBumps(map); group.add(buildBumps(bumps));
   chunkify(group, opt.chunk || 128);
   // hiasan hidup di sekitar pemain
   const park = map.areas.filter(a => a.t === 'grass').sort((a, b) => b.p.length - a.p.length)[0];
   const drift = buildDrift(opt.lite ? 40 : 110), grassFx = opt.lite ? null : buildGrass(map);
+  const signals = buildSignals(sig); group.add(signals);
   group.add(drift); if (grassFx) group.add(grassFx);
   group.add(buildBirds(park ? -20 : 0, 0, opt.lite ? 14 : 26));
   const update = (x, z, cam) => { drift.userData.update(cam); if (grassFx) grassFx.userData.update(cam.x + (x - cam.x) * 1.5, cam.z + (z - cam.z) * 1.5); };
 
-  return { group, update, colliders: buildColliders(map, extra), roadIndex: buildRoadIndex(map) };
+  const colliders = Object.assign(buildColliders(map, extra), { bumps });
+  return { group, update, bumps, signals, sig, route: buildRoute(map, colliders), roadDist, buildRoadDist, colliders, roadIndex: buildRoadIndex(map) };
 }
 
 // kanstin hitam-putih di tepi jalan besar; terputus di persimpangan
-function buildKerbs(map, group, roadDist) {
+function buildKerbs(map, group, roadDist, zebras) {
   const b = new GeoBuf(true), W = { r: .74, g: .73, b: .69 }, K = { r: .035, g: .035, b: .038 }, H = .13, D = .2;
   for (const r of map.roads) {
     if (!['trunk', 'primary', 'secondary', 'tertiary'].includes(r.t)) continue;
@@ -160,6 +170,7 @@ function buildKerbs(map, group, roadDist) {
       for (const sg of [-1, 1]) for (let k = 0; k < n; k++) {
         const s = (k + .5) * st, nx = -uz * sg, nz = ux * sg, o = r.w / 2, x = ax + ux * s + nx * o, z = az + uz * s + nz * o;
         if (Math.hypot(x, z) > map.area.r || roadDist(x + nx * .3, z + nz * .3) < .22) continue;
+        if (zebras.some(q => Math.hypot(q.a[0] - x, q.a[1] - z) < 1.9 || Math.hypot(q.b[0] - x, q.b[1] - z) < 1.9)) continue;
         const h = st / 2, c = k % 2 ? W : K, P = (t, d, y) => [x + ux * t + nx * d, y, z + uz * t + nz * d], uv = [[0, 0], [1, 0], [1, 1], [0, 1]];
         b.face([P(-h, 0, 0), P(h, 0, 0), P(h, .03, H), P(-h, .03, H)], [-nx, .15, -nz], uv, c);
         b.face([P(-h, .03, H), P(h, .03, H), P(h, D, H), P(-h, D, H)], [0, 1, 0], uv, c);
@@ -184,26 +195,6 @@ function buildLamps(list) {
   return im;
 }
 
-function buildSignals(list) {
-  const g = new THREE.Group();
-  if (!list.length) return g;
-  const pole = new THREE.CylinderGeometry(.07, .07, 3.4, 8); pole.translate(0, 1.7, 0);
-  const box = new THREE.BoxGeometry(.32, .9, .3); box.translate(0, 3.6, 0);
-  const im = new THREE.InstancedMesh(mergeGeometries([pole, box]), new THREE.MeshStandardMaterial({ color: 0x1d1f22, roughness: .5 }), list.length);
-  const lightG = new THREE.SphereGeometry(.1, 10, 8);
-  const lights = [[0xff3b2f, 3.88], [0xffc23a, 3.6], [0x34d058, 3.32]].map(([c, y]) => {
-    const l = new THREE.InstancedMesh(lightG, new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: y > 3.8 ? 2.2 : .15 }), list.length);
-    l.userData.y = y; return l;
-  });
-  const m = new THREE.Matrix4();
-  list.forEach(([x, z], i) => {
-    m.makeTranslation(x, 0, z); im.setMatrixAt(i, m);
-    for (const l of lights) { m.makeTranslation(x, l.userData.y, z + .16); l.setMatrixAt(i, m); }
-  });
-  g.add(im, ...lights);
-  return g;
-}
-
 /* ---------- tabrakan & pencarian jalan ---------- */
 function buildColliders(map, extra = []) {
   const cell = 16, grid = new Map();
@@ -220,7 +211,6 @@ function buildColliders(map, extra = []) {
   }
   for (const [x, z, s] of map.trees) add({ circle: [x, z, .3 * s] }, x - 1, z - 1, x + 1, z + 1);
   for (const [x, z] of map.lamps) add({ circle: [x, z, .12] }, x - 1, z - 1, x + 1, z + 1);
-  for (const [x, z] of map.signals) add({ circle: [x, z, .12] }, x - 1, z - 1, x + 1, z + 1);
   for (const e of extra) {
     if (e.circle) { const [x, z, r] = e.circle; add(e, x - r, z - r, x + r, z + r); }
     else { const xs = e.poly.filter((_, i) => i % 2 === 0), zs = e.poly.filter((_, i) => i % 2 === 1); add(e, Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs)); }
