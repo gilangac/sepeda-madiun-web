@@ -1,0 +1,208 @@
+import * as THREE from 'three';
+import { loadGLTF } from './gltf.js';
+
+// Pengendara dari segmen kaku (rider_v1.glb). Pose dihitung tiap frame dengan IK 2 tulang:
+// kaki ke pedal, tangan ke grip, badan condong sampai tangan terjangkau.
+// Ruang kerja = ruang lokal model sepeda (x depan, y atas, z kanan).
+
+const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
+const UP = V(0, 1, 0);
+
+export const RIDER_DEFAULT = {
+  height: 1.70, skin: '#b98a6a', hair: '#1d1915',
+  jersey: '#1f3f7a', jersey_accent: '#f2f2f2', sleeve: 'short',
+  shorts: '#1b1c1f', pants: 'short', socks: '#ededed',
+  shoes: '#2a2b2e', sole: '#e8e6df', gloves: '#1b1c1f',
+  helmet: true, helmet_color: '#f0f0f0', helmet_accent: '#1b1c1f',
+  glasses: true, glasses_frame: '#151618', lens: '#202a30',
+};
+
+export async function loadRiderAssets(glbUrl, manifestUrl) {
+  const manifest = await fetch(manifestUrl).then(r => r.json());
+  const gltf = await loadGLTF(glbUrl);
+  return { gltf, manifest };
+}
+
+function ik2(A, C, l1, l2, pole, outB) {
+  const d0 = C.clone().sub(A), d = Math.max(Math.abs(l1 - l2) + 1e-3, Math.min(l1 + l2 - 1e-3, d0.length()));
+  const dir = d0.normalize();
+  const a = (l1 * l1 + d * d - l2 * l2) / (2 * l1 * d);
+  const n = pole.clone().addScaledVector(dir, -pole.dot(dir)).normalize();
+  outB.copy(A).addScaledVector(dir, l1 * a).addScaledVector(n, l1 * Math.sqrt(Math.max(0, 1 - a * a)));
+  return A.clone().addScaledVector(dir, d);           // ujung yang benar-benar tercapai
+}
+
+const _m = new THREE.Matrix4(), _x = V(), _y = V(), _z = V();
+// letakkan segmen: origin di A, sumbu -Y lokal menuju B (atau +Y bila up=true), +X sedekat mungkin ke front
+function place(obj, A, B, front, up = false) {
+  _y.subVectors(A, B); if (up) _y.negate(); _y.normalize();
+  _x.copy(front).addScaledVector(_y, -front.dot(_y)).normalize();
+  _z.crossVectors(_x, _y);
+  _m.makeBasis(_x, _y, _z);
+  obj.quaternion.setFromRotationMatrix(_m);
+  obj.position.copy(A);
+}
+
+export class Rider {
+  constructor({ gltf, manifest }, cfg) {
+    this.dims = manifest.dims;
+    this.group = new THREE.Group();
+    this.p = {};
+    this.mats = {};
+    const scene = gltf.scene.clone(true);
+    scene.traverse(n => {
+      if (n.isMesh) {
+        n.castShadow = true;
+        n.material = n.material.clone();
+        n.material.envMapIntensity = .55;
+        (this.mats[n.material.name] = this.mats[n.material.name] || []).push(n.material);
+      }
+    });
+    for (const c of [...scene.children]) { this.p[c.name] = c; this.group.add(c); }
+    this.stop = 0;
+    this.applyCfg(cfg);
+  }
+
+  applyCfg(cfg) {
+    const c = this.cfg = Object.assign({}, RIDER_DEFAULT, cfg || {});
+    const set = (name, hex, rough) => { for (const m of this.mats[name] || []) { m.color.set(hex); if (rough != null) m.roughness = rough; } };
+    set('MAT_R_Skin', c.skin); set('MAT_R_Hair', c.hair);
+    set('MAT_R_Jersey', c.jersey); set('MAT_R_Jersey_Accent', c.jersey_accent);
+    set('MAT_R_Arm_Lower', c.sleeve === 'long' ? c.jersey : c.skin);
+    set('MAT_R_Shorts', c.shorts);
+    set('MAT_R_Thigh_Lower', c.pants === 'short' ? c.skin : c.shorts);
+    set('MAT_R_Shin_Upper', c.pants === 'long' ? c.shorts : c.skin);
+    set('MAT_R_Socks', c.pants === 'long' ? c.shorts : c.socks);
+    set('MAT_R_Shoe', c.shoes); set('MAT_R_Shoe_Sole', c.sole); set('MAT_R_Gloves', c.gloves);
+    set('MAT_R_Helmet', c.helmet_color); set('MAT_R_Helmet_Accent', c.helmet_accent);
+    set('MAT_R_Glasses', c.glasses_frame); set('MAT_R_Lens', c.lens);
+    if (this.p.Rider_Helmet) this.p.Rider_Helmet.visible = !!c.helmet;
+    if (this.p.Rider_Glasses) this.p.Rider_Glasses.visible = !!c.glasses;
+    this.s = c.height / 1.70;
+    for (const o of Object.values(this.p)) o.scale.setScalar(this.s);
+  }
+
+  // cari titik sadel & grip pada sepeda (dipanggil saat sepeda/varian berganti)
+  attach(bike) {
+    this.bike = bike;
+    bike.model.add(this.group);
+    bike.model.updateMatrixWorld(true);
+    const inv = bike.model.matrixWorld.clone().invert();
+    const vis = o => { for (let n = o; n && n !== bike.model; n = n.parent) if (!n.visible) return false; return true; };
+    const v = V();
+    let sad = null;
+    this.grip = null;
+    bike.model.traverse(n => {
+      if (!n.isMesh || !vis(n)) return;
+      const name = n.material && n.material.name, pos = n.geometry.attributes.position;
+      if (name === 'MAT_Saddle' && !sad) {
+        const b = new THREE.Box3();
+        for (let i = 0; i < pos.count; i++) b.expandByPoint(v.fromBufferAttribute(pos, i));
+        sad = { mesh: n, local: V((b.min.x + b.max.x) / 2, b.max.y, (b.min.z + b.max.z) / 2), box: b };
+      } else if (name === 'MAT_Grips') {
+        const acc = { L: V(), R: V(), nL: 0, nR: 0 };
+        for (let i = 0; i < pos.count; i++) {
+          v.fromBufferAttribute(pos, i);
+          const m = v.clone().applyMatrix4(n.matrixWorld).applyMatrix4(inv);
+          if (m.z < 0) { acc.L.add(v); acc.nL++; } else { acc.R.add(v); acc.nR++; }
+        }
+        if (acc.nL && acc.nR) this.grip = { mesh: n, L: acc.L.divideScalar(acc.nL), R: acc.R.divideScalar(acc.nR) };
+      }
+    });
+    this.sad = sad;
+  }
+
+  saddlePoint() {
+    if (!this.sad) return V(-.3, .88, 0);
+    const p = this.sad.local.clone().applyMatrix4(this.sad.mesh.matrixWorld);
+    const q = this.bike.model.worldToLocal(p);
+    q.x -= .025; q.z = 0;
+    return q;
+  }
+
+  gripPoints(outL, outR) {
+    const g = this.grip, inv = this.bike.model.matrixWorld.clone().invert();
+    outL.copy(g.L).applyMatrix4(g.mesh.matrixWorld).applyMatrix4(inv);
+    outR.copy(g.R).applyMatrix4(g.mesh.matrixWorld).applyMatrix4(inv);
+  }
+
+  pedalPoint(name, out) {
+    const p = this.bike.part[name];
+    p.getWorldPosition(out);
+    return this.bike.model.worldToLocal(out);
+  }
+
+  update(dt, { v, pedalling }) {
+    if (!this.bike || !this.grip) return;
+    const s = this.s, D = this.dims, b = this.bike;
+    b.model.updateMatrixWorld(true);
+    // berhenti: turun dari sadel ke top tube, kaki kiri menapak
+    const wantStop = v < .35 && !pedalling ? 1 : 0;
+    this.stop += (wantStop - this.stop) * Math.min(1, dt * (wantStop ? 2.5 : 5));
+    const st = this.stop * this.stop * (3 - 2 * this.stop);
+
+    const hip = this.saddlePoint().add(V(-.005, .07 * s, 0));
+    hip.add(V(.13 * st, -.2 * st, 0));
+    // panggul condong ke depan; badan dicari agar tangan terjangkau
+    const gL = V(), gR = V(); this.gripPoints(gL, gR);
+    const handDir = V(.55, -.83, 0).normalize();
+    const wL = gL.clone().addScaledVector(handDir, -.075 * s), wR = gR.clone().addScaledVector(handDir, -.075 * s);
+    const wMid = wL.clone().add(wR).multiplyScalar(.5);
+    const reach = (D.upper + D.fore) * s * .9, tl = (D.torso - .03) * s;
+    const pelvisTilt = .55;
+    const pelvisUp = V(Math.sin(pelvisTilt), Math.cos(pelvisTilt), 0);
+    const waist = hip.clone().addScaledVector(pelvisUp, D.pelvis_to_waist * s);
+    let lo = .05, hi = 1.45;
+    for (let k = 0; k < 22; k++) {
+      const m = (lo + hi) / 2, sh = waist.clone().add(V(Math.sin(m) * tl, Math.cos(m) * tl, 0));
+      if (sh.distanceTo(wMid) > reach) lo = m; else hi = m;
+    }
+    const phi = (lo + hi) / 2, tDir = V(Math.sin(phi), Math.cos(phi), 0);
+    const fwd = V(1, 0, 0), P = this.p;
+    place(P.Rider_Pelvis, hip, hip.clone().addScaledVector(pelvisUp, -1), fwd);
+    // badan: sumbu +Y = tDir, depan tegak lurus
+    const tFront = V(Math.cos(phi), -Math.sin(phi), 0);
+    place(P.Rider_Torso, waist, waist.clone().addScaledVector(tDir, -1), tFront);
+    const neckBase = waist.clone().addScaledVector(tDir, (D.torso + .045) * s).addScaledVector(tFront, -.005 * s);
+    const nDir = tDir.clone().lerp(UP, .55).normalize();
+    place(P.Rider_Neck, neckBase, neckBase.clone().addScaledVector(nDir, -1), V(nDir.y, -nDir.x, 0));
+    const headBase = neckBase.clone().addScaledVector(nDir, D.neck * s);
+    const hDir = UP.clone().lerp(tDir, .15).normalize(), hFront = V(hDir.y, -hDir.x, 0);
+    for (const k of ['Rider_Head', 'Rider_Hair', 'Rider_Helmet', 'Rider_Glasses']) if (P[k]) place(P[k], headBase, headBase.clone().addScaledVector(hDir, -1), hFront);
+
+    // lengan
+    const shMid = waist.clone().addScaledVector(tDir, tl);
+    for (const [side, sg, w] of [['L', -1, wL], ['R', 1, wR]]) {
+      const sh = shMid.clone().add(V(0, 0, sg * D.shoulder_half * s));
+      const el = V();
+      const pole = V(-.35, -.55, sg * .9);
+      const wr = ik2(sh, w, D.upper * s, D.fore * s, pole, el);
+      place(P['Rider_UpperArm_' + side], sh, el, fwd);
+      place(P['Rider_Forearm_' + side], el, wr, fwd);
+      place(P['Rider_Hand_' + side], wr, wr.clone().add(handDir), V(.83, .55, 0));
+    }
+
+    // tungkai
+    for (const [side, sg, ped] of [['L', -1, 'Pedal_Left'], ['R', 1, 'Pedal_Right']]) {
+      const hp = hip.clone().add(V(0, 0, sg * D.hip_half * s));
+      let ball, pitch;
+      if (side === 'L' && st > .01) {
+        const pp = this.pedalPoint(ped, V()).add(V(0, .016, 0));
+        const ground = V(hip.x + .02, .02, -.3);
+        ball = pp.lerp(ground, st); pitch = -.12 * (1 - st);
+      } else {
+        ball = this.pedalPoint(ped, V()).add(V(0, .016, 0));
+        const ca = b.crankA + (side === 'L' ? Math.PI : 0);
+        pitch = -.18 + .16 * Math.sin(ca + .6);
+      }
+      const fx = V(Math.cos(pitch), Math.sin(pitch), 0), fy = V(-Math.sin(pitch), Math.cos(pitch), 0);
+      const ankle = ball.clone().addScaledVector(fx, -D.ball_x * s).addScaledVector(fy, D.ankle_h * s);
+      const kn = V();
+      const an = ik2(hp, ankle, D.thigh * s, D.shin * s, V(1, .15, sg * .12), kn);
+      place(P['Rider_Thigh_' + side], hp, kn, fwd);
+      place(P['Rider_Shin_' + side], kn, an, fwd);
+      place(P['Rider_Foot_' + side], an, an.clone().addScaledVector(fy, -1), fx);
+    }
+    this.footDown = st;
+  }
+}

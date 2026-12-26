@@ -1,0 +1,823 @@
+{
+  "model": "element-troy-16plus",
+  "version": 5,
+  "units": "meter",
+  "up": "Y (glTF)",
+  "forward": "+X",
+  "drive_side": "+Z",
+  "variant_groups": {
+    "handlepost": [
+      "Handlepost_Straight",
+      "Handlepost_Curved_Fix"
+    ],
+    "accessory": [
+      "Bell",
+      "Bell_Curved",
+      "Wheel_Reflectors_Rear",
+      "Wheel_Reflectors_Front",
+      "Seatpost_Seal",
+      "Seatpost_Reflector"
+    ],
+    "rim_rear": [
+      "Rim_5Spoke_Rear",
+      "Rim_Spoke_Rear"
+    ],
+    "rim_front": [
+      "Rim_5Spoke_Front",
+      "Rim_Spoke_Front"
+    ],
+    "chainring": [
+      "Chainring_53T",
+      "Chainring_56T",
+      "Chainring_58T",
+      "Chainring_60T"
+    ]
+  },
+  "parts": {
+    "Frame": {
+      "parent": null,
+      "default_visible": true,
+      "group": null,
+      "pivot": [
+        -0.109,
+        0.285,
+        0.0
+      ],
+      "materials": [
+        "MAT_Frame_Main",
+        "MAT_Bolt_Alu",
+        "MAT_Black_Parts"
+      ],
+      "triangles": 16292
+    },
+    "Frame_Logo": {
+      "parent": "Frame",
+      "default_visible": true,
+      "group": null,
+      "pivot": [
+        -0.109,
+        0.285,
+        0.0
+      ],
+      "materials": [
+        "MAT_Logo"
+      ],
+      "triangles": 9128
+    },
+    "Fork": {
+      "parent": "Frame",
+      "default_visible": true,
+      "group": null,
+      "pivot": [
+        0.356,
+        0.462,
+        0.0
+      ],
+      "materials": [
+        "MAT_Fork"
+      ],
+      "triangles": 6308
+    },
+    "Caliper_Front": {
+      "parent": "Fork",
+      "default_visible": true,
+      "group": null,
+      "pivot": [
+        0.453,
+        0.2075,
+        0.0
+      ],
+      "materials": [
+        "MAT_Caliper",
+        "MAT_Brake_Bolt"
+      ],
+      "triangles": 884
+    },
+    "Handlepost_Straight": {
+      "parent": "Fork",
+      "default_visible": true,
+      "group": "handlepost",
+      "pivot": [
+        0.356,
+        0.462,
+        0.0
+      ],
+      "materials": [
+        "MAT_Handlepost",
+        "MAT_Bolt_Alu",
+        "MAT_Black_Parts",
+        "MAT_Grip_Clamp"
+      ],
+      "triangles": 2324
+    },
+    "Handlepost_Straight_Cables": {
+      "parent": "Handlepost_Straight",
+      "default_visible": true,
+      "group": null,
+      "pivot": [
+        0.38657,
+        0.47993,
+        -0.0
+      ],
+      "materials": [
+        "MAT_Cable",
+        "MAT_Cable_Clip"
+      ],
+      "triangles": 7336
+    },
+    "Handlepost_Straight_Top": {
+      "parent": "Handlepost_Straight",
+      "default_visible": true,
+      "group": null,
+      "pivot": [
+        0.34266,
+        0.74338,
+        0.0
+      ],
+      "materials": [
+        "MAT_Handlepost",
+        "MAT_Handlebar",
+        "MAT_Black_Parts",
+        "MAT_Grips",
+        "MAT_Grip_Clamp"
+      ],
+      "triangles": 7664
+    },
+    "Bell": {
+      "parent": "Handlepost_Straight_Top",
+      "default_visible": true,
+      "group": "accessory",
+      "pivot": [
+        0.34826,
+        0.90328,
+        0.0
+      ],
+      "materials": [
+        "MAT_Bell",
+        "MAT_Black_Parts"
+      ],
+      "triangles": 1672
+    },
+    "Handlepost_Curved_Fix": {
+      "parent": "Fork",
+      "default_visible": false,
+      "group": "handlepost",
+      "pivot": [
+        0.356,
+        0.462,
+        0.0
+      ],
+      "materials": [
+        "MAT_Handlepost",
+        "MAT_Black_Parts",
+        "MAT_Handlebar",
+        "MAT_Grips",
+        "MAT_Grip_Clamp",
+        "MAT_Cable",
+        "MAT_Cable_Clip"
+      ],
+      "triangles": 18868
+    },
+    "Bell_Curved": {
+      "parent": "Handlepost_Curved_Fix",
+      "default_visible": true,
+      "group": "accessory",
+      "pivot": [
+        0.36567,
+        0.9155,
+        0.0
+      ],
+      "materials": [
+        "MAT_Bell",
+        "MAT_Black_Parts"
+      ],
+      "triangles": 1672
+    },
+    "Tire_Rear": {
+      "parent": "Frame",
+      "default_visible": true,
+      "group": null,
+      "pivot": [
+        -0.45,
+        0.2075,
+        0.0
+      ],
+      "materials": [
+        "MAT_Tire",
+        "MAT_Tire_Wall",
+        "MAT_Tire_Label",
+        "MAT_Bolt_Alu",
+        "MAT_Valve_Cap"
+      ],
+      "triangles": 46188
+    },
+    "Hub_Rear": {
+      "parent": "Frame",
+      "default_visible": true,
+      "group": null,
+      "pivot": [
+        -0.45,
+        0.2075,
+        0.0
+      ],
+      "materials": [
+        "MAT_Hub",
+        "MAT_Bolt_Alu"
+      ],
+      "triangles": 2100
+    },
+    "Rim_5Spoke_Rear": {
+      "parent": "Frame",
+      "default_visible": false,
+      "group": "rim_rear",
+      "pivot": [
+        -0.45,
+        0.2075,
+        0.0
+      ],
+      "materials": [
+        "MAT_Rim"
+      ],
+      "triangles": 4584
+    },
+    "Rim_Spoke_Rear": {
+      "parent": "Frame",
+      "default_visible": true,
+      "group": "rim_rear",
+      "pivot": [
+        -0.45,
+        0.2075,
+        0.0
+      ],
+      "materials": [
+        "MAT_Rim",
+        "MAT_Hub",
+        "MAT_Spoke",
+        "MAT_Bolt_Alu"
+      ],
+      "triangles": 4968
+    },
+    "Rotor_Rear": {
+      "parent": "Frame",
+      "default_visible": true,
+      "group": null,
+      "pivot": [
+        -0.45,
+        0.2075,
+        0.0
+      ],
+      "materials": [
+        "MAT_Rotor_Ring",
+        "MAT_Brake_Rotor",
+        "MAT_Brake_Bolt"
+      ],
+      "triangles": 4584
+    },
+    "Wheel_Reflectors_Rear": {
+      "parent": "Frame",
+      "default_visible": false,
+      "group": "accessory",
+      "pivot": [
+        -0.45,
+        0.2075,
+        0.0
+      ],
+      "materials": [
+        "MAT_Reflector"
+      ],
+      "triangles": 376
+    },
+    "Cassette": {
+      "parent": "Frame",
+      "default_visible": true,
+      "group": null,
+      "pivot": [
+        -0.45,
+        0.2075,
+        0.0
+      ],
+      "materials": [
+        "MAT_Cassette"
+      ],
+      "triangles": 7292
+    },
+    "Tire_Front": {
+      "parent": "Fork",
+      "default_visible": true,
+      "group": null,
+      "pivot": [
+        0.453,
+        0.2075,
+        0.0
+      ],
+      "materials": [
+        "MAT_Tire",
+        "MAT_Tire_Wall",
+        "MAT_Tire_Label",
+        "MAT_Bolt_Alu",
+        "MAT_Valve_Cap"
+      ],
+      "triangles": 46188
+    },
+    "Hub_Front": {
+      "parent": "Fork",
+      "default_visible": true,
+      "group": null,
+      "pivot": [
+        0.453,
+        0.2075,
+        0.0
+      ],
+      "materials": [
+        "MAT_Hub",
+        "MAT_Bolt_Alu"
+      ],
+      "triangles": 2100
+    },
+    "Rim_5Spoke_Front": {
+      "parent": "Fork",
+      "default_visible": false,
+      "group": "rim_front",
+      "pivot": [
+        0.453,
+        0.2075,
+        0.0
+      ],
+      "materials": [
+        "MAT_Rim"
+      ],
+      "triangles": 4584
+    },
+    "Rim_Spoke_Front": {
+      "parent": "Fork",
+      "default_visible": true,
+      "group": "rim_front",
+      "pivot": [
+        0.453,
+        0.2075,
+        0.0
+      ],
+      "materials": [
+        "MAT_Rim",
+        "MAT_Hub",
+        "MAT_Spoke",
+        "MAT_Bolt_Alu"
+      ],
+      "triangles": 4968
+    },
+    "Rotor_Front": {
+      "parent": "Fork",
+      "default_visible": true,
+      "group": null,
+      "pivot": [
+        0.453,
+        0.2075,
+        0.0
+      ],
+      "materials": [
+        "MAT_Rotor_Ring",
+        "MAT_Brake_Rotor",
+        "MAT_Brake_Bolt"
+      ],
+      "triangles": 4584
+    },
+    "Wheel_Reflectors_Front": {
+      "parent": "Fork",
+      "default_visible": false,
+      "group": "accessory",
+      "pivot": [
+        0.453,
+        0.2075,
+        0.0
+      ],
+      "materials": [
+        "MAT_Reflector"
+      ],
+      "triangles": 376
+    },
+    "Caliper_Rear": {
+      "parent": "Frame",
+      "default_visible": true,
+      "group": null,
+      "pivot": [
+        -0.45,
+        0.2075,
+        0.0
+      ],
+      "materials": [
+        "MAT_Caliper",
+        "MAT_Brake_Bolt"
+      ],
+      "triangles": 884
+    },
+    "Crank_Right": {
+      "parent": "Frame",
+      "default_visible": true,
+      "group": null,
+      "pivot": [
+        -0.109,
+        0.285,
+        0.0
+      ],
+      "materials": [
+        "MAT_Bolt_Alu",
+        "MAT_Chainring_Bolt",
+        "MAT_Black_Parts",
+        "MAT_Crank_Arm",
+        "MAT_Crank_Logo"
+      ],
+      "triangles": 13160
+    },
+    "Chainring_53T": {
+      "parent": "Crank_Right",
+      "default_visible": false,
+      "group": "chainring",
+      "pivot": [
+        -0.109,
+        0.285,
+        0.0
+      ],
+      "materials": [
+        "MAT_Chainring",
+        "MAT_Chainring_Bolt"
+      ],
+      "triangles": 3878
+    },
+    "Chainring_56T": {
+      "parent": "Crank_Right",
+      "default_visible": true,
+      "group": "chainring",
+      "pivot": [
+        -0.109,
+        0.285,
+        0.0
+      ],
+      "materials": [
+        "MAT_Chainring",
+        "MAT_Chainring_Bolt"
+      ],
+      "triangles": 3922
+    },
+    "Chainring_58T": {
+      "parent": "Crank_Right",
+      "default_visible": false,
+      "group": "chainring",
+      "pivot": [
+        -0.109,
+        0.285,
+        0.0
+      ],
+      "materials": [
+        "MAT_Chainring",
+        "MAT_Chainring_Bolt"
+      ],
+      "triangles": 3950
+    },
+    "Chainring_60T": {
+      "parent": "Crank_Right",
+      "default_visible": false,
+      "group": "chainring",
+      "pivot": [
+        -0.109,
+        0.285,
+        0.0
+      ],
+      "materials": [
+        "MAT_Chainring",
+        "MAT_Chainring_Bolt"
+      ],
+      "triangles": 3976
+    },
+    "Crank_Left": {
+      "parent": "Crank_Right",
+      "default_visible": true,
+      "group": null,
+      "pivot": [
+        -0.109,
+        0.285,
+        0.0
+      ],
+      "materials": [
+        "MAT_Crank_Arm",
+        "MAT_Bolt_Alu",
+        "MAT_Black_Parts",
+        "MAT_Chainring_Bolt"
+      ],
+      "triangles": 1088
+    },
+    "Pedal_Right": {
+      "parent": "Crank_Right",
+      "default_visible": true,
+      "group": null,
+      "pivot": [
+        0.02616,
+        0.19036,
+        0.076
+      ],
+      "materials": [
+        "MAT_Bolt_Alu",
+        "MAT_Pedal_Body",
+        "MAT_Pedal_Accent"
+      ],
+      "triangles": 3572
+    },
+    "Pedal_Left": {
+      "parent": "Crank_Left",
+      "default_visible": true,
+      "group": null,
+      "pivot": [
+        -0.24416,
+        0.37964,
+        -0.076
+      ],
+      "materials": [
+        "MAT_Bolt_Alu",
+        "MAT_Pedal_Body",
+        "MAT_Pedal_Accent"
+      ],
+      "triangles": 3572
+    },
+    "RD_Body": {
+      "parent": "Frame",
+      "default_visible": true,
+      "group": null,
+      "pivot": [
+        -0.448,
+        0.1835,
+        0.077
+      ],
+      "materials": [
+        "MAT_Drivetrain_Metal",
+        "MAT_Black_Parts"
+      ],
+      "triangles": 1460
+    },
+    "RD_Knuckle": {
+      "parent": "Frame",
+      "default_visible": true,
+      "group": null,
+      "pivot": [
+        -0.43221,
+        0.14545,
+        0.0454
+      ],
+      "materials": [
+        "MAT_Black_Parts",
+        "MAT_Drivetrain_Metal"
+      ],
+      "triangles": 1400
+    },
+    "RD_Cage": {
+      "parent": "RD_Knuckle",
+      "default_visible": true,
+      "group": null,
+      "pivot": [
+        -0.43221,
+        0.14545,
+        0.0454
+      ],
+      "materials": [
+        "MAT_Black_Parts",
+        "MAT_Drivetrain_Metal"
+      ],
+      "triangles": 1156
+    },
+    "Jockey_Upper": {
+      "parent": "RD_Cage",
+      "default_visible": true,
+      "group": null,
+      "pivot": [
+        -0.43221,
+        0.14545,
+        0.0454
+      ],
+      "materials": [
+        "MAT_Black_Parts",
+        "MAT_Drivetrain_Metal"
+      ],
+      "triangles": 1796
+    },
+    "Jockey_Lower": {
+      "parent": "RD_Cage",
+      "default_visible": true,
+      "group": null,
+      "pivot": [
+        -0.4382,
+        0.06768,
+        0.0454
+      ],
+      "materials": [
+        "MAT_Black_Parts",
+        "MAT_Drivetrain_Metal"
+      ],
+      "triangles": 1796
+    },
+    "Seatpost": {
+      "parent": "Frame",
+      "default_visible": true,
+      "group": null,
+      "pivot": [
+        -0.16758,
+        0.455,
+        0.0
+      ],
+      "materials": [
+        "MAT_Seatpost",
+        "MAT_Alu_Top",
+        "MAT_Logo"
+      ],
+      "triangles": 2516
+    },
+    "Saddle": {
+      "parent": "Seatpost",
+      "default_visible": true,
+      "group": null,
+      "pivot": [
+        -0.30116,
+        0.84263,
+        0.0
+      ],
+      "materials": [
+        "MAT_Saddle",
+        "MAT_Plastic",
+        "MAT_Alu_Top"
+      ],
+      "triangles": 69404
+    },
+    "Seatpost_Seal": {
+      "parent": "Frame",
+      "default_visible": false,
+      "group": "accessory",
+      "pivot": [
+        -0.16758,
+        0.455,
+        0.0
+      ],
+      "materials": [
+        "MAT_Seal"
+      ],
+      "triangles": 572
+    },
+    "Seatpost_Reflector": {
+      "parent": "Seatpost",
+      "default_visible": false,
+      "group": "accessory",
+      "pivot": [
+        -0.16758,
+        0.455,
+        0.0
+      ],
+      "materials": [
+        "MAT_Black_Parts",
+        "MAT_Reflector_Red"
+      ],
+      "triangles": 568
+    },
+    "Cables_Frame": {
+      "parent": "Frame",
+      "default_visible": true,
+      "group": null,
+      "pivot": [
+        -0.109,
+        0.285,
+        0.0
+      ],
+      "materials": [
+        "MAT_Cable",
+        "MAT_Cable_Clip"
+      ],
+      "triangles": 14612
+    }
+  },
+  "rig": {
+    "bb": [
+      -0.109,
+      0.285,
+      0.0
+    ],
+    "rear": [
+      -0.45,
+      0.2075,
+      0.0
+    ],
+    "front": [
+      0.453,
+      0.2075,
+      0.0
+    ],
+    "ring_z": 0.05,
+    "pitch": 0.0127,
+    "cassette": [
+      32,
+      28,
+      25,
+      22,
+      20,
+      18,
+      16,
+      14,
+      13,
+      12,
+      11
+    ],
+    "cog_z": {
+      "32": 0.022,
+      "28": 0.0259,
+      "25": 0.0298,
+      "22": 0.0337,
+      "20": 0.0376,
+      "18": 0.0415,
+      "16": 0.0454,
+      "14": 0.0493,
+      "13": 0.0532,
+      "12": 0.0571,
+      "11": 0.061
+    },
+    "cog_default": 16,
+    "chainring_r": {
+      "53": 0.10719,
+      "56": 0.11325,
+      "58": 0.117291,
+      "60": 0.121331
+    },
+    "chain_len": {
+      "53": 1.3462,
+      "56": 1.3716,
+      "58": 1.3716,
+      "60": 1.397
+    },
+    "jockey_r": 0.022539,
+    "rd_gap": 0.032,
+    "rd_ang": -1.291544,
+    "cage_l": 0.078,
+    "phi0": -1.647664,
+    "uj0": [
+      -0.43221,
+      0.14545,
+      0.0454
+    ],
+    "rd_mount": [
+      [
+        -0.47,
+        0.1615,
+        0.086
+      ],
+      [
+        -0.481,
+        0.1495,
+        0.086
+      ]
+    ],
+    "k_off": [
+      [
+        0.003,
+        0.02
+      ],
+      [
+        -0.009,
+        0.011
+      ]
+    ],
+    "k_z": 0.016,
+    "crank_len": 0.165,
+    "wheel_r": 0.20750000000000002,
+    "seatpost_dir": [
+      -0.32581,
+      0.94544,
+      0.0
+    ],
+    "seatpost_range": [
+      -0.05,
+      0.1
+    ],
+    "hp_dir": [
+      0.03498,
+      0.99939,
+      0.0
+    ],
+    "hp_range": [
+      -0.06,
+      0.1
+    ],
+    "hp_cable_pivot": [
+      0.38657,
+      0.47993,
+      -0.0
+    ],
+    "hp_cable_h": 0.42335,
+    "steer_axis": [
+      -0.24206,
+      0.97026,
+      0.0
+    ],
+    "front_contact": [
+      0.453000009059906,
+      0.0,
+      0.0
+    ]
+  },
+  "rules": {
+    "spin_axis": "Z lokal glTF; maju = rotasi negatif",
+    "chain": "dibuat di web dari rig"
+  }
+}

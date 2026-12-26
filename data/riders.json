@@ -1,0 +1,542 @@
+[
+  {
+    "name": "Gilang",
+    "model": "element-troy-16plus",
+    "version": 5,
+    "cfg": {
+      "mats": {
+        "MAT_Frame_Main": [
+          "#ffcf70",
+          "krom"
+        ],
+        "MAT_Fork": [
+          "#ffda91",
+          "krom"
+        ],
+        "MAT_Hub": [
+          "#400808",
+          "krom"
+        ],
+        "MAT_Tire_Wall": [
+          "#000000",
+          "doff"
+        ],
+        "MAT_Crank_Arm": [
+          "#333333",
+          "metalik"
+        ],
+        "MAT_Chainring": [
+          "#1c1c1e",
+          "glossy"
+        ],
+        "MAT_Rim": [
+          "#212124",
+          "glossy"
+        ],
+        "MAT_Chain": [
+          "#bc9e62",
+          "metalik"
+        ],
+        "MAT_Brake_Rotor": [
+          "#000000",
+          "asli"
+        ],
+        "MAT_Bolt_Alu": [
+          "#ffffff",
+          "asli"
+        ],
+        "MAT_Bell": [
+          "#aaa464",
+          "asli"
+        ],
+        "MAT_Black_Parts": [
+          "#252527",
+          "asli"
+        ],
+        "MAT_Drivetrain_Metal": [
+          "#fd2b2b",
+          "krom"
+        ],
+        "MAT_Tire_Label": [
+          "#ffffff",
+          "asli"
+        ],
+        "MAT_Brake_Bolt": [
+          "#df0707",
+          "metalik"
+        ],
+        "MAT_Chainring_Bolt": [
+          "#ddb340",
+          "metalik"
+        ],
+        "MAT_Valve_Cap": [
+          "#ddb33f",
+          "asli"
+        ],
+        "MAT_Grip_Clamp": [
+          "#000000",
+          "asli"
+        ],
+        "MAT_Seal": [
+          "#000000",
+          "asli"
+        ]
+      },
+      "groups": {
+        "rim_front": "Rim_Spoke_Front",
+        "rim_rear": "Rim_Spoke_Rear",
+        "handlepost": "Handlepost_Straight",
+        "chainring": "Chainring_58T"
+      },
+      "acc": {
+        "Seatpost_Reflector": false,
+        "Wheel_Reflectors_Front": false,
+        "Seatpost_Seal": true
+      },
+      "steer": -1,
+      "seat": 28,
+      "hp": 0,
+      "gear": 10
+    },
+    "rider": {
+      "height": 1.7,
+      "skin": "#b98a6a",
+      "hair": "#1d1915",
+      "sleeve": "short",
+      "pants": "short",
+      "helmet": true,
+      "glasses": true,
+      "jersey": "#1c1c1e",
+      "jersey_accent": "#ffcf70",
+      "helmet_color": "#1c1c1e",
+      "helmet_accent": "#ffcf70",
+      "shorts": "#1b1c1f",
+      "gloves": "#1b1c1f",
+      "shoes": "#1c1c1e"
+    }
+  },
+  {
+    "name": "Albyan",
+    "model": "element-troy-16plus",
+    "version": 5,
+    "cfg": {
+      "mats": {
+        "MAT_Frame_Main": [
+          "#ffffff",
+          "krom"
+        ],
+        "MAT_Fork": [
+          "#000000",
+          "glossy"
+        ],
+        "MAT_Hub": [
+          "#26262a",
+          "glossy"
+        ],
+        "MAT_Tire_Wall": [
+          "#956f2d",
+          "doff"
+        ],
+        "MAT_Crank_Arm": [
+          "#121212",
+          "doff"
+        ],
+        "MAT_Chainring": [
+          "#e6e6e6",
+          "metalik"
+        ],
+        "MAT_Rim": [
+          "#27282c",
+          "glossy"
+        ],
+        "MAT_Handlepost": [
+          "#f5f5f5",
+          "asli"
+        ],
+        "MAT_Seatpost": [
+          "#f5f5f5",
+          "asli"
+        ],
+        "MAT_Seal": [
+          "#01459d",
+          "asli"
+        ],
+        "MAT_Brake_Bolt": [
+          "#0062ff",
+          "metalik"
+        ],
+        "MAT_Valve_Cap": [
+          "#0040ff",
+          "asli"
+        ],
+        "MAT_Chain": [
+          "#dbdbff",
+          "metalik"
+        ],
+        "MAT_Chainring_Bolt": [
+          "#dbdbff",
+          "metalik"
+        ],
+        "MAT_Cable_Clip": [
+          "#0040ff",
+          "asli"
+        ],
+        "MAT_Cassette": [
+          "#9fa0a3",
+          "asli"
+        ],
+        "MAT_Handlebar": [
+          "#e0e0e0",
+          "asli"
+        ]
+      },
+      "groups": {
+        "rim_front": "Rim_Spoke_Front",
+        "rim_rear": "Rim_Spoke_Rear",
+        "handlepost": "Handlepost_Curved_Fix",
+        "chainring": "Chainring_58T"
+      },
+      "acc": {
+        "Seatpost_Reflector": false,
+        "Wheel_Reflectors_Front": false,
+        "Seatpost_Seal": true
+      },
+      "steer": -1,
+      "seat": 28,
+      "hp": 0,
+      "gear": 10
+    },
+    "rider": {
+      "height": 1.7,
+      "skin": "#b98a6a",
+      "hair": "#1d1915",
+      "sleeve": "short",
+      "pants": "short",
+      "helmet": true,
+      "glasses": true,
+      "jersey": "#f4f4f4",
+      "jersey_accent": "#0050d0",
+      "helmet_color": "#f4f4f4",
+      "helmet_accent": "#0050d0",
+      "shorts": "#1b2a4a",
+      "socks": "#f4f4f4",
+      "shoes": "#f0f0f0",
+      "sole": "#0050d0"
+    }
+  },
+  {
+    "name": "Rizky",
+    "model": "element-troy-16plus",
+    "version": 5,
+    "cfg": {
+      "mats": {
+        "MAT_Frame_Main": [
+          "#949494",
+          "doff"
+        ],
+        "MAT_Fork": [
+          "#000000",
+          "doff"
+        ],
+        "MAT_Hub": [
+          "#000000",
+          "krom"
+        ],
+        "MAT_Tire_Wall": [
+          "#000000",
+          "doff"
+        ],
+        "MAT_Crank_Arm": [
+          "#d6ba00",
+          "anodize"
+        ],
+        "MAT_Chainring": [
+          "#aeaed6",
+          "metalik"
+        ],
+        "MAT_Rim": [
+          "#212124",
+          "glossy"
+        ],
+        "MAT_Chain": [
+          "#121212",
+          "doff"
+        ],
+        "MAT_Brake_Rotor": [
+          "#d6d6d6",
+          "metalik"
+        ],
+        "MAT_Bolt_Alu": [
+          "#000000",
+          "asli"
+        ],
+        "MAT_Bell": [
+          "#171717",
+          "asli"
+        ],
+        "MAT_Black_Parts": [
+          "#252527",
+          "asli"
+        ],
+        "MAT_Drivetrain_Metal": [
+          "#000000",
+          "krom"
+        ],
+        "MAT_Tire_Label": [
+          "#000000",
+          "asli"
+        ],
+        "MAT_Brake_Bolt": [
+          "#000000",
+          "metalik"
+        ],
+        "MAT_Chainring_Bolt": [
+          "#808080",
+          "metalik"
+        ],
+        "MAT_Valve_Cap": [
+          "#121212",
+          "asli"
+        ],
+        "MAT_Grip_Clamp": [
+          "#000000",
+          "asli"
+        ],
+        "MAT_Seal": [
+          "#000000",
+          "asli"
+        ],
+        "MAT_Cassette": [
+          "#545454",
+          "asli"
+        ],
+        "MAT_Logo": [
+          "#000000",
+          "asli"
+        ]
+      },
+      "groups": {
+        "rim_front": "Rim_Spoke_Front",
+        "rim_rear": "Rim_Spoke_Rear",
+        "handlepost": "Handlepost_Straight",
+        "chainring": "Chainring_58T"
+      },
+      "acc": {
+        "Seatpost_Reflector": false,
+        "Wheel_Reflectors_Front": false,
+        "Seatpost_Seal": false
+      },
+      "steer": -1,
+      "seat": 28,
+      "hp": 0,
+      "gear": 10
+    },
+    "rider": {
+      "height": 1.7,
+      "skin": "#b98a6a",
+      "hair": "#1d1915",
+      "sleeve": "short",
+      "pants": "short",
+      "helmet": true,
+      "glasses": true,
+      "jersey": "#7d7f84",
+      "jersey_accent": "#d6ba00",
+      "helmet_color": "#2a2b2e",
+      "helmet_accent": "#d6ba00",
+      "shorts": "#1b1c1f",
+      "socks": "#1b1c1f"
+    }
+  },
+  {
+    "name": "Arista",
+    "model": "element-troy-16plus",
+    "version": 5,
+    "cfg": {
+      "mats": {
+        "MAT_Frame_Main": [
+          "#313030",
+          "anodize"
+        ],
+        "MAT_Fork": [
+          "#000000",
+          "doff"
+        ],
+        "MAT_Hub": [
+          "#ffde0a",
+          "metalik"
+        ],
+        "MAT_Tire_Wall": [
+          "#000000",
+          "doff"
+        ],
+        "MAT_Crank_Arm": [
+          "#d4bb1c",
+          "metalik"
+        ],
+        "MAT_Chainring": [
+          "#050505",
+          "anodize"
+        ],
+        "MAT_Rim": [
+          "#212124",
+          "glossy"
+        ],
+        "MAT_Chain": [
+          "#121212",
+          "doff"
+        ],
+        "MAT_Brake_Rotor": [
+          "#d6d6d6",
+          "metalik"
+        ],
+        "MAT_Bolt_Alu": [
+          "#000000",
+          "asli"
+        ],
+        "MAT_Bell": [
+          "#171717",
+          "asli"
+        ],
+        "MAT_Black_Parts": [
+          "#252527",
+          "asli"
+        ],
+        "MAT_Drivetrain_Metal": [
+          "#000000",
+          "krom"
+        ],
+        "MAT_Tire_Label": [
+          "#000000",
+          "asli"
+        ],
+        "MAT_Brake_Bolt": [
+          "#000000",
+          "metalik"
+        ],
+        "MAT_Chainring_Bolt": [
+          "#212121",
+          "metalik"
+        ],
+        "MAT_Valve_Cap": [
+          "#121212",
+          "asli"
+        ],
+        "MAT_Grip_Clamp": [
+          "#e5b752",
+          "asli"
+        ],
+        "MAT_Seal": [
+          "#000000",
+          "asli"
+        ],
+        "MAT_Cassette": [
+          "#545454",
+          "asli"
+        ],
+        "MAT_Logo": [
+          "#ffc35c",
+          "asli"
+        ],
+        "MAT_Crank_Logo": [
+          "#000000",
+          "asli"
+        ]
+      },
+      "groups": {
+        "rim_front": "Rim_Spoke_Front",
+        "rim_rear": "Rim_Spoke_Rear",
+        "handlepost": "Handlepost_Straight",
+        "chainring": "Chainring_58T"
+      },
+      "acc": {
+        "Seatpost_Reflector": false,
+        "Wheel_Reflectors_Front": false,
+        "Seatpost_Seal": false
+      },
+      "steer": -1,
+      "seat": -9,
+      "hp": 19,
+      "gear": 10
+    },
+    "rider": {
+      "height": 1.7,
+      "skin": "#b98a6a",
+      "hair": "#1d1915",
+      "sleeve": "long",
+      "pants": "long",
+      "helmet": true,
+      "glasses": true,
+      "jersey": "#232325",
+      "jersey_accent": "#e5b752",
+      "helmet_color": "#232325",
+      "helmet_accent": "#e5b752",
+      "shorts": "#1b1c1f"
+    }
+  },
+  {
+    "name": "Puad",
+    "model": "element-troy-16plus",
+    "version": 5,
+    "cfg": {
+      "mats": {
+        "MAT_Frame_Main": [
+          "#e7e9ed",
+          "metalik"
+        ],
+        "MAT_Fork": [
+          "#26262a",
+          "glossy"
+        ],
+        "MAT_Hub": [
+          "#26262a",
+          "glossy"
+        ],
+        "MAT_Tire_Wall": [
+          "#1c1c1e",
+          "doff"
+        ],
+        "MAT_Crank_Arm": [
+          "#e1e2e5",
+          "metalik"
+        ],
+        "MAT_Chainring": [
+          "#e1e2e5",
+          "metalik"
+        ],
+        "MAT_Rim": [
+          "#27282c",
+          "glossy"
+        ]
+      },
+      "groups": {
+        "rim_front": "Rim_5Spoke_Front",
+        "rim_rear": "Rim_5Spoke_Rear",
+        "handlepost": "Handlepost_Curved_Fix",
+        "chainring": "Chainring_58T"
+      },
+      "acc": {
+        "Seatpost_Reflector": false,
+        "Wheel_Reflectors_Front": false,
+        "Seatpost_Seal": true
+      },
+      "steer": -1,
+      "seat": 28,
+      "hp": 0,
+      "gear": 10
+    },
+    "rider": {
+      "height": 1.7,
+      "skin": "#b98a6a",
+      "hair": "#1d1915",
+      "sleeve": "short",
+      "pants": "knee",
+      "helmet": true,
+      "glasses": true,
+      "jersey": "#d9dbe0",
+      "jersey_accent": "#26262a",
+      "helmet_color": "#26262a",
+      "helmet_accent": "#d9dbe0",
+      "shorts": "#26262a"
+    }
+  }
+]

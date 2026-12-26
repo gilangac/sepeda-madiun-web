@@ -1,0 +1,177 @@
+{
+ "version": 1,
+ "model": "rider",
+ "ref_height": 1.7,
+ "dims": {
+  "hip_half": 0.088,
+  "pelvis_to_waist": 0.085,
+  "torso": 0.43,
+  "shoulder_half": 0.172,
+  "neck": 0.07,
+  "upper": 0.29,
+  "fore": 0.255,
+  "thigh": 0.425,
+  "shin": 0.425,
+  "ankle_h": 0.072,
+  "ball_x": 0.115,
+  "hand_grip": [
+   0.0,
+   0.0,
+   -0.075
+  ]
+ },
+ "parts": {
+  "Rider_Pelvis": {
+   "triangles": 4224,
+   "materials": [
+    "MAT_R_Shorts"
+   ]
+  },
+  "Rider_Torso": {
+   "triangles": 26688,
+   "materials": [
+    "MAT_R_Jersey",
+    "MAT_R_Jersey_Accent"
+   ]
+  },
+  "Rider_Neck": {
+   "triangles": 1920,
+   "materials": [
+    "MAT_R_Skin"
+   ]
+  },
+  "Rider_Head": {
+   "triangles": 2856,
+   "materials": [
+    "MAT_R_Skin",
+    "MAT_R_Eye"
+   ]
+  },
+  "Rider_Hair": {
+   "triangles": 2480,
+   "materials": [
+    "MAT_R_Hair"
+   ]
+  },
+  "Rider_Helmet": {
+   "triangles": 4604,
+   "materials": [
+    "MAT_R_Helmet",
+    "MAT_R_Helmet_Accent",
+    "MAT_R_Strap"
+   ]
+  },
+  "Rider_Glasses": {
+   "triangles": 800,
+   "materials": [
+    "MAT_R_Glasses",
+    "MAT_R_Lens"
+   ]
+  },
+  "Rider_UpperArm_L": {
+   "triangles": 2816,
+   "materials": [
+    "MAT_R_Jersey",
+    "MAT_R_Skin"
+   ]
+  },
+  "Rider_Forearm_L": {
+   "triangles": 2304,
+   "materials": [
+    "MAT_R_Arm_Lower"
+   ]
+  },
+  "Rider_Hand_L": {
+   "triangles": 716,
+   "materials": [
+    "MAT_R_Gloves"
+   ]
+  },
+  "Rider_UpperArm_R": {
+   "triangles": 2816,
+   "materials": [
+    "MAT_R_Jersey",
+    "MAT_R_Skin"
+   ]
+  },
+  "Rider_Forearm_R": {
+   "triangles": 2304,
+   "materials": [
+    "MAT_R_Arm_Lower"
+   ]
+  },
+  "Rider_Hand_R": {
+   "triangles": 716,
+   "materials": [
+    "MAT_R_Gloves"
+   ]
+  },
+  "Rider_Thigh_L": {
+   "triangles": 3520,
+   "materials": [
+    "MAT_R_Shorts",
+    "MAT_R_Thigh_Lower"
+   ]
+  },
+  "Rider_Shin_L": {
+   "triangles": 3744,
+   "materials": [
+    "MAT_R_Shin_Upper",
+    "MAT_R_Socks"
+   ]
+  },
+  "Rider_Foot_L": {
+   "triangles": 4144,
+   "materials": [
+    "MAT_R_Shoe",
+    "MAT_R_Shoe_Sole"
+   ]
+  },
+  "Rider_Thigh_R": {
+   "triangles": 3520,
+   "materials": [
+    "MAT_R_Shorts",
+    "MAT_R_Thigh_Lower"
+   ]
+  },
+  "Rider_Shin_R": {
+   "triangles": 3744,
+   "materials": [
+    "MAT_R_Shin_Upper",
+    "MAT_R_Socks"
+   ]
+  },
+  "Rider_Foot_R": {
+   "triangles": 4144,
+   "materials": [
+    "MAT_R_Shoe",
+    "MAT_R_Shoe_Sole"
+   ]
+  }
+ },
+ "materials": [
+  "MAT_R_Skin",
+  "MAT_R_Hair",
+  "MAT_R_Eye",
+  "MAT_R_Jersey",
+  "MAT_R_Jersey_Accent",
+  "MAT_R_Arm_Lower",
+  "MAT_R_Shorts",
+  "MAT_R_Thigh_Lower",
+  "MAT_R_Shin_Upper",
+  "MAT_R_Socks",
+  "MAT_R_Shoe",
+  "MAT_R_Shoe_Sole",
+  "MAT_R_Gloves",
+  "MAT_R_Helmet",
+  "MAT_R_Helmet_Accent",
+  "MAT_R_Strap",
+  "MAT_R_Glasses",
+  "MAT_R_Lens"
+ ],
+ "switch_materials": {
+  "MAT_R_Arm_Lower": "sleeve",
+  "MAT_R_Thigh_Lower": "pants",
+  "MAT_R_Shin_Upper": "pants"
+ }
+}

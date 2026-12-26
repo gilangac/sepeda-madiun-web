@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Sepeda Madiun — Tahap 0</title>
+<meta name="claude:search" content="Game 3D bersepeda lipat di jalan-jalan kota yang dibangun dari peta OpenStreetMap, dengan rumah beratap genteng, ruko, pohon peneduh dan alun-alun. Pemain mengayuh, memindah gigi, mengerem dan berbelok dengan sepeda yang miring di tikungan, sambil melihat kecepatan, nama jalan dan minimap. Mirip simulator bersepeda santai pagi hari dengan kamera orang ketiga.">
+
+<style>
+  :root{--bg:rgba(14,17,22,.72);--fg:#eef1f6;--mut:#a8b0bd;--acc:#ffcf70;--line:rgba(255,255,255,.12)}
+  *{box-sizing:border-box}
+  html,body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;overscroll-behavior:none;margin:0;height:100%;overflow:hidden;background:#20252b;color:var(--fg);font:14px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif}
+  #c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+  .card{background:var(--bg);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border:1px solid var(--line);border-radius:12px}
+  #tl{position:fixed;top:14px;left:14px;padding:10px 14px;max-width:min(60vw,420px)}
+  #area{font-size:12px;color:var(--mut)}
+  #street{font-size:18px;font-weight:650;min-height:24px}
+  #tr{position:fixed;top:14px;right:14px;padding:10px 14px;text-align:right;min-width:170px}
+  #spd{font-size:44px;font-weight:700;line-height:1;font-variant-numeric:tabular-nums}
+  #spd+small{color:var(--mut);margin-left:4px}
+  #cad,#gear{color:var(--mut);font-size:13px;font-variant-numeric:tabular-nums}
+  #gearRow{display:flex;gap:6px;justify-content:flex-end;margin-top:8px}
+  button,select{touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;font:inherit;color:var(--fg);background:rgba(255,255,255,.08);border:1px solid var(--line);border-radius:9px;padding:6px 10px;cursor:pointer}
+  button:hover,select:hover{background:rgba(255,255,255,.14)}
+  button.on{background:#2c5aa0;border-color:#4b7bd0}
+  select option{background:#1b1f25}
+  #bl{position:fixed;left:14px;bottom:14px;padding:8px 10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;max-width:calc(100vw - 230px)}
+  #bl label{color:var(--mut);font-size:12px}
+  #mini{position:fixed;right:14px;bottom:14px;width:190px;height:190px;border-radius:50%;border:2px solid rgba(255,255,255,.25);box-shadow:0 6px 24px rgba(0,0,0,.35);background:#2a2d2a}
+  #attr{position:fixed;right:216px;bottom:10px;font-size:11px;color:rgba(255,255,255,.75);text-shadow:0 1px 2px #000}
+  #help{position:fixed;left:50%;top:14px;transform:translateX(-50%);padding:10px 16px;font-size:13px;color:var(--mut);text-align:center}
+  #help b{color:var(--fg);font-weight:600}
+  #help.hide{display:none}
+  #touch{display:none;position:fixed;inset:auto 0 0 0;pointer-events:none}
+  #touch button{pointer-events:auto;touch-action:none;position:fixed;bottom:220px;width:76px;height:76px;border-radius:50%;font-size:15px;font-weight:650;background:rgba(14,17,22,.55)}
+  #touch button.on{background:rgba(44,90,160,.8)}
+  #toast{position:fixed;left:50%;top:70px;transform:translateX(-50%);padding:10px 14px;max-width:min(90vw,420px);font-size:13px;text-align:center;display:none;z-index:5}
+  #toast.show{display:block}
+  @media (pointer:coarse){#touch{display:block}#help{display:none}}
+  #load{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:#1b1f25;z-index:9}
+  #load h1{margin:0;font-size:22px}
+  #loadBar{width:min(320px,70vw);height:6px;border-radius:3px;background:rgba(255,255,255,.1);overflow:hidden}
+  #loadFill{height:100%;width:0;background:var(--acc);transition:width .2s}
+  #loadTxt{color:var(--mut)}
+  #groupBox{position:fixed;left:14px;bottom:70px;padding:10px 14px;display:none;flex-direction:column;gap:6px;min-width:210px}
+  #groupBox.open{display:flex}
+  #groupBox .gt{font-weight:650;margin-bottom:2px}
+  #groupBox label{display:flex;gap:8px;align-items:center;cursor:pointer}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div id="tl" class="card"><div id="area">Madiun</div><div id="street"></div></div>
+<div id="tr" class="card">
+  <div><span id="spd">0</span><small>km/j</small></div>
+  <div id="cad">0 rpm</div>
+  <div id="gear">Gigi -</div>
+  <div id="gearRow"><button id="gDown" aria-label="Turun gigi">−</button><button id="gUp" aria-label="Naik gigi">+</button></div>
+</div>
+<div id="help" class="card">
+  <b>W/↑</b> kayuh · <b>Shift</b> sprint · <b>A D/← →</b> belok · <b>S/↓/Spasi</b> rem · <b>B</b> kayuh mundur · <b>Q E</b> gigi · <b>C</b> kamera (belakang, dekat, jauh, samping, mata) · <b>M</b> suara · <b>R</b> ke titik kumpul · <b>F</b> layar penuh · <b>H</b> sembunyikan
+</div>
+<div id="bl" class="card">
+  <label for="rider">Sepeda</label><select id="rider"></select>
+  <button id="bCam">Kamera: Belakang</button>
+  <button id="bSound">Suara: mati</button>
+  <button id="bGroup">Rombongan</button>
+  <button id="bMeet" style="display:none">Ke titik kumpul</button>
+  <button id="bFull">Layar penuh</button>
+</div>
+<div id="groupBox" class="card"></div>
+<canvas id="mini" width="380" height="380"></canvas>
+<div id="attr"></div>
+<div id="toast" class="card"></div>
+<div id="touch">
+  <button data-t="left" style="left:16px">◀</button>
+  <button data-t="right" style="left:100px">▶</button>
+  <button data-t="brake" style="right:100px">Rem</button>
+  <button data-t="pedal" style="right:16px">Kayuh</button>
+</div>
+<div id="load"><h1>Sepeda Madiun</h1><div id="loadBar"><div id="loadFill"></div></div><div id="loadTxt">Memuat…</div></div>
+
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+} }
+</script>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
