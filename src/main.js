@@ -7,6 +7,8 @@ import { Ride } from './physics.js';
 import { RideAudio } from './audio.js';
 import { Style } from './style.js';
 import { People } from './people.js';
+import { Room, Remote } from './room.js';
+import { cleanCode } from './net.js';
 import { Rider, loadRiderAssets } from './rider.js';
 import { Buddy, Trail, Group, nameLabel, MAX_BUDDIES, cloneBikeAssets } from './group.js';
 
@@ -59,6 +61,7 @@ addEventListener('keydown', e => {
   if (e.target && /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
   keys.add(e.code);
   if (e.code === 'Space' && !e.repeat) hop();
+  if ((e.code === 'KeyW' || e.code === 'ArrowUp') && !e.repeat && ride) ride.tap();
   if (e.code === 'KeyE' || e.code === 'Equal' || e.code === 'NumpadAdd') shift(1);
   if (e.code === 'KeyQ' || e.code === 'Minus' || e.code === 'NumpadSubtract') shift(-1);
   if (e.code === 'KeyT' && !e.repeat) toggleWalk();
@@ -87,7 +90,7 @@ function input() {
   };
 }
 document.querySelectorAll('[data-t]').forEach(b => {
-  const on = e => { e.preventDefault(); b.setPointerCapture?.(e.pointerId); touch[b.dataset.t] = true; if (b.dataset.t === 'hop') hop(); if (b.dataset.t === 'walk') group.walk ? toggleAllWalk() : toggleWalk(); if (b.dataset.t === 'bell') ringBell(); b.classList.add('on'); audio.init(); };
+  const on = e => { e.preventDefault(); b.setPointerCapture?.(e.pointerId); touch[b.dataset.t] = true; if (b.dataset.t === 'pedal' && ride) ride.tap(); if (b.dataset.t === 'hop') hop(); if (b.dataset.t === 'walk') group.walk ? toggleAllWalk() : toggleWalk(); if (b.dataset.t === 'bell') ringBell(); b.classList.add('on'); audio.init(); };
   const off = () => { touch[b.dataset.t] = false; b.classList.remove('on'); };
   b.addEventListener('pointerdown', on); b.addEventListener('pointerup', off); b.addEventListener('pointerleave', off); b.addEventListener('pointercancel', off);
 });
@@ -95,9 +98,9 @@ document.querySelectorAll('[data-t]').forEach(b => {
 const HP = matchMedia('(pointer:coarse)').matches;
 let autoGear = HP, gearT = 0;
 if (HP) {
-  $('mini').width = $('mini').height = 190; $('bl').append($('groupBox'));
+  $('mini').width = $('mini').height = 190; $('bRoom').after($('roomBox')); $('bl').append($('groupBox'));
   for (const id of ['bGear', 'bWalk']) $(id).style.display = '';
-  const menu = on => { document.body.classList.toggle('menu', on); if (!on) $('groupBox').classList.remove('open'); };
+  const menu = on => { document.body.classList.toggle('menu', on); if (!on) { $('groupBox').classList.remove('open'); $('roomBox').classList.remove('open'); } };
   $('bMenu').onclick = () => menu(!document.body.classList.contains('menu'));
   addEventListener('pointerdown', e => { if (!e.target.closest?.('#bl,#bMenu')) menu(false); }, true);
   for (const id of ['bWalk', 'bAllWalk', 'bMeet', 'bFull']) $(id).addEventListener('click', () => menu(false));
@@ -218,7 +221,7 @@ function bubble(who, text, color) {
 function ringBell() {
   if (!ride || ride.falling || ringBell.t > uTime.value) return;
   ringBell.t = uTime.value + .9;
-  audio.bell(); bubble(ride, 'kring kring!', '#ffcf70');
+  audio.bell(); bubble(ride, 'kring kring!', '#ffcf70'); room?.net.bell();
   if (!audio.on && !ringBell.told) { ringBell.told = true; toast('Suara masih mati. Nyalakan Suara' + (HP ? ' di menu' : ' (M)') + ' supaya belnya terdengar.', 3500); }
   if (people) people.bell(ride);
   rings.length = 0;
@@ -240,7 +243,7 @@ function stepBell(dt) {
 let meLabel = null;
 function setMyName() {
   if (meLabel) { scene.remove(meLabel); meLabel.material.map.dispose(); meLabel.material.dispose(); }
-  meLabel = nameLabel(riders[$('rider').value]?.name || 'Saya', '#ffcf70'); scene.add(meLabel);
+  meLabel = nameLabel(room?.inside ? room.me().n : riders[$('rider').value]?.name || 'Saya', '#ffcf70'); scene.add(meLabel);
 }
 function respawn() {
   if (!ride) return;
@@ -259,9 +262,10 @@ function slimShadows(root) {
 /* ---------- rombongan ---------- */
 function groupNames() {
   const me = riders[$('rider').value]?.name;
+  if (room?.guest) return [];                                       // di ruang orang lain, teman otomatisnya milik tuan ruang
   let saved = null;
   try { saved = JSON.parse(localStorage.getItem('madiun_group')); } catch (_) {}
-  return riders.map(r => r.name).filter(n => n !== me && (!Array.isArray(saved) || saved.includes(n))).slice(0, MAX_BUDDIES);
+  return riders.map(r => r.name).filter(n => n !== me && (!Array.isArray(saved) || saved.includes(n)) && !(room?.inside && room.human.has(n))).slice(0, MAX_BUDDIES);
 }
 function placeBuddies() {
   group.reset();
@@ -276,7 +280,7 @@ function buildGroup() {
   for (const b of buddies) slimShadows(b.bike.root);
   group.set(buddies);
   if (ride) placeBuddies();
-  $('bGroup').textContent = buddies.length ? `Rombongan: ${buddies.length}${HP ? '' : ' teman'}` : 'Rombongan: sendiri';
+  $('bGroup').textContent = room?.guest ? 'Rombongan: ikut ruang' : buddies.length ? `Rombongan: ${buddies.length}${HP ? '' : ' teman'}` : 'Rombongan: sendiri';
   drawGroupBox();
 }
 function drawGroupBox() {
@@ -289,12 +293,32 @@ function drawGroupBox() {
     c.onchange = () => {
       const list = [...box.querySelectorAll('input')].filter(i => i.checked).map(i => i.dataset.n);
       try { localStorage.setItem('madiun_group', JSON.stringify(list)); } catch (_) {}
-      buildGroup();
+      buildGroup(); room?.hello();
     };
     c.dataset.n = r.name; l.append(c, ' ' + r.name); box.append(l);
   }
 }
-$('bGroup').onclick = () => { if ($('groupBox').classList.toggle('open') && HP) $('groupBox').scrollIntoView({ block: 'nearest' }); $('bGroup').blur(); };
+$('bGroup').onclick = () => { if (room?.guest) { toast('Teman otomatis di ruang ini diatur oleh tuan ruang.', 3000); return; } $('roomBox').classList.remove('open'); if ($('groupBox').classList.toggle('open') && HP) $('groupBox').scrollIntoView({ block: 'nearest' }); $('bGroup').blur(); };
+
+/* ---------- main bareng ---------- */
+let room = null;
+function goTo(x, z, h, n = 1) {                                    // pindah ke belakang orang lain, bergeser ke kanan bila genap
+  const c = Math.cos(h), s = -Math.sin(h); let px = x, pz = z;
+  for (const [back, lat] of [[1.5 + 2.2 * n, n % 2 ? .1 : 1.2], [2.5, 0], [-3, 0], [1.2, 0]]) { px = x - c * back - s * lat; pz = z - s * back + c * lat; if (world.route.free(px, pz)) break; }
+  Object.assign(ride, { x: px, z: pz, h, v: 0, steer: 0, leanA: 0, walk: false, off: false }); ride.land(); ride.inv = 2; trail.reset(px, pz, h); placeBuddies(); camInit = false;
+}
+function setupRoom() {
+  room = new Room({
+    scene, riders, hp: HP, toast, goTo, buddies: () => buddies, riderIndex: () => +$('rider').value || 0, riderName: () => riders[$('rider').value]?.name || 'Pemain',
+    bots: () => buddies.map(b => ({ n: b.name, r: riders.findIndex(r => r.name === b.name) })),
+    make: (id, person, bot) => { const r = new Remote(id, person, cloneBikeAssets(pristine, liteBike.manifest), liteRider, scene); slimShadows(r.bike.root); if (!bot) { scene.remove(r.label); r.label.material.map.dispose(); r.label.material.dispose(); r.label = nameLabel(person.name, '#8fe3ff'); r.label.visible = false; scene.add(r.label); } return r; },
+    regroup: () => { buildGroup(); setMyName(); }, clock: v => world.signals.userData.sync(v),
+    ring: r => { const d = Math.hypot(r.ride.x - ride.x, r.ride.z - ride.z); if (d < 60) audio.bell(2300, .9 / (1 + d * .12)); bubble(r.ride, 'kring kring!', '#8fe3ff'); },
+  });
+  $('bRoom').onclick = () => { $('groupBox').classList.remove('open'); if ($('roomBox').classList.toggle('open') && HP) $('roomBox').scrollIntoView({ block: 'nearest' }); $('bRoom').blur(); };
+  const code = cleanCode(new URLSearchParams(location.search).get('ruang')); if (code.length === 5) { room.want = code; $('roomBox').classList.add('open'); if (HP) document.body.classList.add('menu'); }
+  room.draw();
+}
 
 async function start() {
   const prog = (t, f) => { $('loadTxt').textContent = t; $('loadFill').style.width = Math.round(f * 100) + '%'; };
@@ -329,10 +353,10 @@ async function start() {
     bike.applyCfg(r.cfg); bike.setGear(r.cfg.gear ?? 6);
     rider.applyCfg(r.rider); rider.attach(bike);
     try { localStorage.setItem('madiun_rider', sel.value); } catch (_) {}
-    buildGroup(); setMyName();
+    buildGroup(); setMyName(); room.hello();
     sel.blur();
   };
-  ride = new Ride(map.spawn, bike);
+  ride = new Ride(map.spawn, bike); setupRoom();
   prog('Memanggil teman…', .98);
   buildGroup(); setMyName();
   respawn();
@@ -345,7 +369,7 @@ async function start() {
     $('bMeet').style.display = '';
   }
   $('load').style.display = 'none';
-  if (HP) toast('Geser layar untuk memutar kamera. Pengaturan lain ada di tombol menu kanan atas.', 4500);
+  if (HP && !room.want) toast('Tahan Kayuh untuk jalan, ketuk cepat berulang untuk kayuh berdiri dan ngebut. Geser layar untuk memutar kamera.', 5500);
   requestAnimationFrame(loop);
 }
 start().catch(e => { $('loadTxt').textContent = 'Gagal memuat: ' + e.message; console.error(e); });
@@ -399,6 +423,7 @@ function drawMinimap() {
   mctx.drawImage(base, -(ride.x + R) * MS, -(ride.z + R) * MS);
   mctx.fillStyle = '#7fd1ff'; mctx.strokeStyle = '#10161c'; mctx.lineWidth = 2 / sc;
   for (const b of buddies) { mctx.beginPath(); mctx.arc((b.ride.x - ride.x) * MS, (b.ride.z - ride.z) * MS, 5 / sc, 0, Math.PI * 2); mctx.fill(); mctx.stroke(); }
+  for (const b of room.bikes) { mctx.fillStyle = b.bot ? '#7fd1ff' : '#ff8fc8'; mctx.beginPath(); mctx.arc((b.ride.x - ride.x) * MS, (b.ride.z - ride.z) * MS, (b.bot ? 5 : 7) / sc, 0, Math.PI * 2); mctx.fill(); mctx.stroke(); }
   mctx.restore();
   mctx.fillStyle = '#ffcf70'; mctx.strokeStyle = '#1a1a1a'; mctx.lineWidth = 2;
   mctx.beginPath(); mctx.moveTo(s, s - 9); mctx.lineTo(s + 6, s + 7); mctx.lineTo(s, s + 3); mctx.lineTo(s - 6, s + 7); mctx.closePath(); mctx.fill(); mctx.stroke();
@@ -448,12 +473,14 @@ function step(dt) {
   stepGear(dt);
   if ((routeT -= dt) <= 0) { routeT = .12; trail.route = world.route(ride.x, ride.z, ride.h); trail.free = world.route.free; }
   group.step(dt, ride, trail, world.colliders, map.area.r, camera.position);
+  room.step(dt, uTime.value, ride, world.signals.userData.time());
+  const all = [...buddies, ...room.bikes];                            // teman otomatis dan pemain lain
   bike.animate(dt, { wheelW: out.wheelW, frontW: out.frontW, crankW: out.crankW, steer: ride.steer * 1.4 });
-  rider.update(dt, { v: ride.v, pedalling: inp.pedal || inp.backpedal, walk: ride.walk || !!(ride.fall && ride.fall.t > .5), stand: ride.stand, dip: ride.dip, tilt: ride.wp, fall: ride.fall });
+  rider.update(dt, { v: ride.v, pedalling: ride.pedalling || inp.backpedal, walk: ride.walk || !!(ride.fall && ride.fall.t > .5), stand: ride.stand, dip: ride.dip, tilt: ride.wp, fall: ride.fall, rush: ride.rush, sway: ride.sway });
   ride.pose(rider.footDown);
   if (ride.landed && !ride.falling) audio.land(ride.landed); else if (ride.bumped > .15) { audio.land(ride.bumped * .7); shake = Math.max(shake, ride.bumped * .45); }
-  style.step(dt, ride, buddies.map(b => b.ride)); stepBell(dt);
-  for (const r of [ride, ...buddies.map(b => b.ride)]) if ((r.falls || 0) !== (r.heard || 0)) {
+  style.step(dt, ride, all.map(b => b.ride)); stepBell(dt);
+  for (const r of [ride, ...all.map(b => b.ride)]) if ((r.falls || 0) !== (r.heard || 0)) {
     r.heard = r.falls; const d = Math.hypot(r.x - ride.x, r.z - ride.z); audio.crash(r === ride ? 1 : .8 / (1 + d * .35)); if (r === ride) shake = 1;
   }
   audio.update(ride.v, out.wheelW, out.crankW * bike.ratio, out.crankW < -.05);
@@ -481,13 +508,13 @@ function step(dt) {
     camera.position.copy(camPos); camera.up.set(0, 1, 0); camera.lookAt(camLook);
   }
   // rasa kecepatan: sudut pandang melebar dan kamera sedikit bergetar
-  const fast = Math.max(0, Math.min(1, (ride.v - 3) / 8)), fovT = C.fov + (C.yaw ? 3 : 11) * fast * fast * (3 - 2 * fast);
+  const fast = Math.max(0, Math.min(1, (ride.v - 3) / 8)), fovT = C.fov + (C.yaw ? 3 : 11) * fast * fast * (3 - 2 * fast) + (C.yaw ? 0 : 4 * ride.rush);
   if (Math.abs(camera.fov - fovT) > .01) { camera.fov += (fovT - camera.fov) * Math.min(1, dt * 3); camera.updateProjectionMatrix(); }
   if (!C.yaw) { const u = uTime.value, k = .0016 * Math.min(1, ride.v / 6); camera.rotateX((Math.sin(u * 7.3) + Math.sin(u * 12.7)) * k); camera.rotateZ(-ride.leanA * .10 + Math.sin(u * 5.1) * k * .6); }
   if (shake > .01) { const u = uTime.value; camera.rotateX(Math.sin(u * 61) * .012 * shake); camera.rotateZ(Math.sin(u * 47) * .014 * shake); shake *= Math.exp(-dt * 6); }   // guncangan saat jatuh
   if (post) post.speed = fast;
   if (window.__freeCam) { const f = window.__freeCam; camera.position.set(...f.pos); camera.up.set(0, 1, 0); camera.lookAt(...f.look); }
-  for (const b of buddies) { const d = camera.position.distanceTo(b.label.position); b.label.visible = d > 3 && d < 60;
+  for (const b of all) { const d = camera.position.distanceTo(b.label.position); b.near = d < 14; b.label.visible = d > 3 && d < (b.id && !b.bot ? 250 : 60);
     b.bike.root.visible = Math.hypot(camera.position.x - b.ride.x, camera.position.z - b.ride.z) > 1.7; } // teman yang menempel di kamera tidak menutupi layar
   meLabel.visible = !C.fp; meLabel.position.set(ride.x, 2.05 * rider.s + ride.y - (ride.fall ? ride.fall.f * 1.1 : 0), ride.z);
   camera.updateMatrixWorld();
@@ -520,9 +547,13 @@ function step(dt) {
   }
 }
 
+// panel di atas bilah tombol, setinggi apa pun bilahnya
+function dock() { if (!HP) for (const id of ['groupBox', 'roomBox']) $(id).style.bottom = Math.round(innerHeight - $('bl').getBoundingClientRect().top + 8) + 'px'; }
+new ResizeObserver(dock).observe($('bl'));
 function resize() {
+  dock();
   const w = innerWidth, h = innerHeight;
   renderer.setSize(w, h, false); if (post) post.setSize(w * dpr, h * dpr); camera.aspect = w / h; camera.updateProjectionMatrix();
 }
 addEventListener('resize', resize); resize();
-window.__game = { adapt, perf, get people() { return people; }, style, audio, ringBell, bubbles, post, trail, group, get world() { return world; }, MOBILE, get dpr() { return dpr; }, get buddies() { return buddies; }, get meLabel() { return meLabel; }, get rider() { return rider; }, get map() { return map; }, get ride() { return ride; }, get bike() { return bike; }, step, keys, touch, camera, renderer, scene };
+window.__game = { get room() { return room; }, goTo, adapt, perf, get people() { return people; }, style, audio, ringBell, bubbles, post, trail, group, get world() { return world; }, MOBILE, get dpr() { return dpr; }, get buddies() { return buddies; }, get meLabel() { return meLabel; }, get rider() { return rider; }, get map() { return map; }, get ride() { return ride; }, get bike() { return bike; }, step, keys, touch, camera, renderer, scene };

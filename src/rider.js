@@ -137,7 +137,7 @@ export class Rider {
   toBody(p) { const g = this.group; return g.rotation.x ? p.sub(g.position).applyEuler(_e.set(-g.rotation.x, 0, 0)) : p; }
 
   // walk: turun dan menuntun di sisi kiri sepeda; stand/dip: sikap saat melompat dan mendarat (lihat physics.js)
-  update(dt, { v, pedalling, walk = false, stand = 0, dip = 0, tilt = 0, fall = null }) {
+  update(dt, { v, pedalling, walk = false, stand = 0, dip = 0, tilt = 0, fall = null, rush = 0, sway = 0 }) {
     if (!this.bike || !this.grip) return;
     const s = this.s, D = this.dims, b = this.bike;
     // jatuh: pengendara lepas dari kemiringan sepeda, jadi ruang kerjanya diputar balik sebesar c (lihat Ride.stepFall)
@@ -145,6 +145,8 @@ export class Rider {
     if (fall) {
       G.rotation.x = -fall.a * fall.c;
       G.position.copy(m).applyEuler(G.rotation).sub(m).add(V(0, -fall.h * fall.c, 0).applyEuler(_e.set(-fall.a, 0, 0)));
+    } else if (sway) {      // kayuh berdiri: sepeda bergoyang di bawah badan, badannya sendiri hampir tegak
+      G.rotation.x = -.68 * sway; G.position.copy(m).applyEuler(G.rotation).sub(m);
     } else { G.rotation.x = 0; G.position.set(0, 0, 0); }
     const side0 = V(-.12, .13 * s, -.36);     // panggul saat tengkurap, di sisi kiri sepeda
     b.model.updateMatrixWorld(true);
@@ -160,6 +162,10 @@ export class Rider {
     const hip = this.saddlePoint().add(V(-.005, .07 * s, 0));
     hip.add(V(.13 * st, -.2 * st, 0));
     hip.add(V(.10 * stand, (.10 * stand - .05 * dip) * s, 0));
+    if (rush > 0) {
+      const lv = Math.cos(b.crankA - b.crankLevel);        // ±1 = pedal rata, 0 = satu kaki lurus di bawah
+      hip.add(V(.17 * rush, (.075 + .03 * lv * lv) * rush * s, 0)); hip.z *= 1 - .8 * rush; hip.z -= sway * .12;
+    }
     if (tilt > 0) hip.x -= .05 * Math.min(1, tilt / .6);
     const g2 = this.gait * Math.PI * 2;
     if (w > 0) hip.lerp(V(-.02, (D.thigh + D.shin) * s * .965 + D.ankle_h * s + GROUND - .012 * this.amp * (1 + Math.cos(g2 * 2)), -.43), w);

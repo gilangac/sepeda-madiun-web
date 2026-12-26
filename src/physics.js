@@ -23,7 +23,24 @@ export class Ride {
     this.hit = 0;
     // walk: sedang menuntun; auto: turun karena rem ditahan (kayuh = langsung naik lagi); off: diminta turun, rem dulu sampai berhenti
     this.walk = this.auto = this.off = false; this.hold = this.walkT = 0;      // turun dari sepeda dan menuntun
+    this.tapT = 9; this.tapN = 0; this.tapGap = .3; this.rush = this.sway = 0;    // kayuh berdiri, lihat tap()
     this.hops = 0; this.land();
+  }
+
+  /* ---------- kayuh berdiri: tombol kayuh diketuk cepat berulang ---------- */
+  tap() {
+    if (this.tapT < .5) { this.tapGap += (this.tapT - this.tapGap) * (this.tapN > 1 ? .4 : 1); this.tapN++; } else this.tapN = 1;
+    this.tapT = 0;
+  }
+  // seberapa kuat ketukannya: 0 = tidak berdiri, makin rapat makin mendekati 1
+  tapPower(dt) {
+    if ((this.tapT += dt) > .5) this.tapN = 0;
+    return this.tapN < 3 ? 0 : .45 + .55 * Math.max(0, Math.min(1, (.42 - this.tapGap) / .22));
+  }
+  // rush = sikap berdiri 0..1; sway = sepeda dibuang ke sisi berlawanan dari kaki yang sedang menginjak
+  stepRush(dt, want) {
+    this.rush += (want - this.rush) * Math.min(1, dt * (want > this.rush ? 6 : 3.5)); if (this.rush < .002) this.rush = 0;
+    this.sway = -.27 * this.rush * Math.cos(this.bike.crankA - this.bike.crankLevel) * (this.air ? .3 : 1);
   }
 
   /* ---------- lompat (bunny hop) ---------- */
@@ -140,7 +157,12 @@ export class Ride {
     const wheelW = this.v / rw;
     const lockedCrank = wheelW / ratio;
     this.ground(dt, colliders.bumps);
-    if (this.falling) return this.stepFall(dt, colliders, radius);
+    const tapK = this.tapPower(dt);
+    if (this.falling) { this.tapN = 0; this.stepRush(dt, 0); return this.stepFall(dt, colliders, radius); }
+    const rushing = tapK > 0 && !inp.brake && !this.walk && !this.off;
+    if (rushing) inp = { ...inp, pedal: true };                               // di antara dua ketukan kaki tetap mengayuh
+    this.pedalling = !!inp.pedal;
+    this.stepRush(dt, this.walk || inp.wheelie ? 0 : rushing ? tapK : inp.sprint && inp.pedal && this.v > 1 ? .75 : 0);
     if (this.off) { if (!inp.pedal) this.offNew = false;   // kayuh yang masih tertahan sejak tombol ditekan tidak membatalkan
       if (inp.pedal && !this.offNew) this.off = false; else { inp = { ...inp, pedal: false, brake: true, wheelie: false }; if (this.v <= .02 && !this.hopping) this.startWalk(false); } }
     // rem yang tetap ditahan setelah berhenti = turun lalu menuntun mundur; kayuh = naik lagi
@@ -151,7 +173,7 @@ export class Ride {
     let F = 0;
     if (this.hopping) this.crankW = this.levelCrank();
     else if (inp.pedal) {
-      const Pmax = inp.sprint ? 420 : 190, Tmax = inp.sprint ? 75 : 48;
+      const Pmax = Math.max(inp.sprint ? 420 : 190, rushing ? 190 + 390 * tapK : 0), Tmax = Math.max(inp.sprint ? 75 : 48, rushing ? 48 + 47 * tapK : 0);
       const spin = Math.max(0, Math.min(1, (14.5 - lockedCrank) / 3));
       F = Math.min(Tmax * ratio / rw, Pmax / Math.max(this.v, .6)) * spin;
       this.crankW = lockedCrank;
@@ -188,7 +210,7 @@ export class Ride {
     const { root, lean } = this.bike;
     const F = this.fall;
     root.position.set(this.x, ROAD_Y + this.lift + (F ? F.h : 0), this.z); root.rotation.y = this.h;
-    lean.rotation.x = this.leanA + this.wob * .16 * Math.sin((this.wt2 || 0) * 15) - .11 * footDown * (F ? 1 - F.f : 1) + (F ? F.a : 0); lean.rotation.z = this.tilt;
+    lean.rotation.x = this.leanA + this.sway * (F ? 1 - F.f : 1) + this.wob * .16 * Math.sin((this.wt2 || 0) * 15) - .11 * footDown * (F ? 1 - F.f : 1) + (F ? F.a : 0); lean.rotation.z = this.tilt;
   }
 
   stepWalk(dt, inp, colliders, radius) {

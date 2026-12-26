@@ -140,6 +140,7 @@ export function buildSignals({ list, zebras }) {
   });
   let t = 0;
   g.userData.time = () => t;
+  g.userData.sync = v => { if (Math.abs(v - t) > .4) t = v; };       // main bareng: ikut jam tuan ruang
   g.userData.step = (dt, px, pz) => {
     t += dt;
     for (const u of units) {

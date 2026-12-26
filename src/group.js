@@ -124,7 +124,7 @@ export class Buddy {
       this.bumpSeen = o; if (this.whT <= 0 && Math.random() < .45) r.hop(1);
     } else if (this.bumpSeen && Math.hypot(this.bumpSeen.x - r.x, this.bumpSeen.z - r.z) > 15) this.bumpSeen = null;
     if (r.falling) {
-      this.hopQ.length = this.whQ.length = 0; this.whT = 0; this.man = this.mood = null; this.pedal = false;
+      r.stepRush(dt, 0); this.hopQ.length = this.whQ.length = 0; this.whT = 0; this.man = this.mood = null; this.pedal = false;
       return this.sync(dt, r.stepFall(dt, colliders, radius).wheelW);
     }
     this.hopQ = this.hopQ.map(q => q - dt).filter(q => q > 0 || (r.hop(.85 + this.zeal * .25), false));
@@ -190,13 +190,16 @@ export class Buddy {
     }
     // tembok/pagar tepat di arah laju: rem sampai laju yang aman
     if (r.v > 2.2 && trail.free && trail.free(r.x, r.z)) for (let d = 1; d < 1 + r.v * r.v / 9; d += .8) if (!trail.free(r.x + fx * d, r.z + fz * d)) { vd = Math.min(vd, Math.sqrt(4.4 + 9 * Math.max(0, d - 1))); break; }
-    vd = Math.max(0, Math.min(r.walk ? WALK_MAX : 11.5, vd));
+    vd = Math.max(0, Math.min(r.walk ? WALK_MAX : 12.8, vd));
     if (r.walk && (r.walkT += dt) < .45) vd = 0;
     if (onFoot && !r.walk) vd = 0;                      // berhenti dulu, baru turun
-    const a = r.air ? 0 : vd > r.v ? Math.min(press ? 3.6 : this.man ? 2.2 : 1.6, (vd - r.v) * (press ? 4 : 1.5)) : Math.max(-7, (vd - r.v) * 7);
+    const a = r.air ? 0 : vd > r.v ? Math.min(press ? 3.6 : lead.rush > .4 ? 2.8 : this.man ? 2.2 : 1.6, (vd - r.v) * (press ? 4 : 1.5)) : Math.max(-7, (vd - r.v) * 7);
     if (a > .05 || (vd > .5 && Math.abs(vd - r.v) < .35)) this.pedal = true;
     else if (a < -.25 || vd < .2) this.pedal = false;
     r.v = Math.max(0, r.v + a * dt);
+    // berdiri di pedal saat mengejar, menyalip, atau mengimbangi pemain yang sedang kayuh berdiri
+    if (this.pedal && r.v > 2 && (vd - r.v > 1.1 || (lead.rush > .4 && vd > lead.v - .5 && Math.sin(t * .5 + this.phase * 3) > -.4))) this.rushT = .7; else this.rushT = Math.max(0, (this.rushT || 0) - dt);
+    r.stepRush(dt, this.rushT > 0 && this.whT <= 0 && !r.walk && a > -1 ? .6 + .3 * Math.min(1, this.zeal) : 0);
 
     // kemudi: kejar titik di depan dirinya sendiri sepanjang jejak (pure pursuit); posisinya ≈ back + e
     const cmd = r.v > .2 ? Math.max(-.5, Math.min(.5, Math.atan(2 * b.wheelbase * Math.sin(alpha) / Ld))) : r.steer * .9;
@@ -225,7 +228,7 @@ export class Buddy {
   sync(dt, wheelW) {
     const r = this.ride, b = this.bike;
     b.animate(dt, { wheelW, frontW: wheelW, crankW: r.crankW, steer: r.steer * 1.4, chain: this.near });
-    this.rider.update(Math.max(dt, 1e-3), { v: r.v, pedalling: this.pedal, walk: r.walk || !!(r.fall && r.fall.t > .5), stand: r.stand, dip: r.dip, tilt: r.wp, fall: r.fall });
+    this.rider.update(Math.max(dt, 1e-3), { v: r.v, pedalling: this.pedal, walk: r.walk || !!(r.fall && r.fall.t > .5), stand: r.stand, dip: r.dip, tilt: r.wp, fall: r.fall, rush: r.rush, sway: r.sway });
     r.pose(this.rider.footDown);
     this.label.position.set(r.x, 2.05 * this.rider.s + r.y - (r.fall ? r.fall.f * 1.1 : 0), r.z);
   }
