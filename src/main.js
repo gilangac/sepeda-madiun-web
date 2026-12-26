@@ -87,10 +87,30 @@ function input() {
   };
 }
 document.querySelectorAll('[data-t]').forEach(b => {
-  const on = e => { e.preventDefault(); b.setPointerCapture?.(e.pointerId); touch[b.dataset.t] = true; if (b.dataset.t === 'hop') hop(); if (b.dataset.t === 'walk') toggleWalk(); if (b.dataset.t === 'bell') ringBell(); b.classList.add('on'); audio.init(); };
+  const on = e => { e.preventDefault(); b.setPointerCapture?.(e.pointerId); touch[b.dataset.t] = true; if (b.dataset.t === 'hop') hop(); if (b.dataset.t === 'walk') group.walk ? toggleAllWalk() : toggleWalk(); if (b.dataset.t === 'bell') ringBell(); b.classList.add('on'); audio.init(); };
   const off = () => { touch[b.dataset.t] = false; b.classList.remove('on'); };
   b.addEventListener('pointerdown', on); b.addEventListener('pointerup', off); b.addEventListener('pointerleave', off); b.addEventListener('pointercancel', off);
 });
+/* ---------- HP: menu di satu tombol, gigi otomatis ---------- */
+const HP = matchMedia('(pointer:coarse)').matches;
+let autoGear = HP, gearT = 0;
+if (HP) {
+  $('mini').width = $('mini').height = 190; $('bl').append($('groupBox'));
+  for (const id of ['bGear', 'bWalk']) $(id).style.display = '';
+  const menu = on => { document.body.classList.toggle('menu', on); if (!on) $('groupBox').classList.remove('open'); };
+  $('bMenu').onclick = () => menu(!document.body.classList.contains('menu'));
+  addEventListener('pointerdown', e => { if (!e.target.closest?.('#bl,#bMenu')) menu(false); }, true);
+  for (const id of ['bWalk', 'bAllWalk', 'bMeet', 'bFull']) $(id).addEventListener('click', () => menu(false));
+  $('bWalk').onclick = () => group.walk ? toggleAllWalk() : toggleWalk();
+  $('bGear').onclick = () => { autoGear = !autoGear; $('bGear').textContent = 'Gigi: ' + (autoGear ? 'otomatis' : 'manual'); document.body.classList.toggle('manual', !autoGear); };
+}
+// kadens nyaman ~80 rpm, satu gigi tiap pindah
+function stepGear(dt) {
+  if (!autoGear || ride.walk || ride.falling || (gearT -= dt) > 0) return;
+  const cs = bike.rig.cassette, want = Math.max(ride.v, 1.2) / bike.wheelR / 8.4; let best = 0;
+  cs.forEach((c, i) => { if (Math.abs(bike.ringN / c - want) < Math.abs(bike.ringN / cs[best] - want)) best = i; });
+  if (best !== bike.gearTarget) { shift(Math.sign(best - bike.gearTarget)); gearT = .5; }
+}
 $('gUp').onclick = () => shift(1);
 $('gDown').onclick = () => shift(-1);
 $('bCam').onclick = () => cycleCam();
@@ -199,7 +219,7 @@ function ringBell() {
   if (!ride || ride.falling || ringBell.t > uTime.value) return;
   ringBell.t = uTime.value + .9;
   audio.bell(); bubble(ride, 'kring kring!', '#ffcf70');
-  if (!audio.on && !ringBell.told) { ringBell.told = true; toast('Suara masih mati. Tekan Suara (M) supaya belnya terdengar.', 3500); }
+  if (!audio.on && !ringBell.told) { ringBell.told = true; toast('Suara masih mati. Nyalakan Suara' + (HP ? ' di menu' : ' (M)') + ' supaya belnya terdengar.', 3500); }
   if (people) people.bell(ride);
   rings.length = 0;
   const near = buddies.filter(b => !b.ride.falling && Math.hypot(b.ride.x - ride.x, b.ride.z - ride.z) < 25).sort(() => Math.random() - .5);
@@ -256,7 +276,7 @@ function buildGroup() {
   for (const b of buddies) slimShadows(b.bike.root);
   group.set(buddies);
   if (ride) placeBuddies();
-  $('bGroup').textContent = buddies.length ? `Rombongan: ${buddies.length} teman` : 'Rombongan: sendiri';
+  $('bGroup').textContent = buddies.length ? `Rombongan: ${buddies.length}${HP ? '' : ' teman'}` : 'Rombongan: sendiri';
   drawGroupBox();
 }
 function drawGroupBox() {
@@ -274,7 +294,7 @@ function drawGroupBox() {
     c.dataset.n = r.name; l.append(c, ' ' + r.name); box.append(l);
   }
 }
-$('bGroup').onclick = () => { $('groupBox').classList.toggle('open'); $('bGroup').blur(); };
+$('bGroup').onclick = () => { if ($('groupBox').classList.toggle('open') && HP) $('groupBox').scrollIntoView({ block: 'nearest' }); $('bGroup').blur(); };
 
 async function start() {
   const prog = (t, f) => { $('loadTxt').textContent = t; $('loadFill').style.width = Math.round(f * 100) + '%'; };
@@ -325,7 +345,7 @@ async function start() {
     $('bMeet').style.display = '';
   }
   $('load').style.display = 'none';
-  if (MOBILE) toast('Geser layar untuk memutar kamera · cubit untuk zoom · ketuk 2× untuk kembali. Tahan Rem saat berhenti untuk mundur', 7000);
+  if (HP) toast('Geser layar untuk memutar kamera. Pengaturan lain ada di tombol menu kanan atas.', 4500);
   requestAnimationFrame(loop);
 }
 start().catch(e => { $('loadTxt').textContent = 'Gagal memuat: ' + e.message; console.error(e); });
@@ -425,6 +445,7 @@ function step(dt) {
   const inp = input();
   const out = ride.step(dt, inp, world.colliders, map.area.r);
   trail.push(ride.x, ride.z, ride.h, ride.v);
+  stepGear(dt);
   if ((routeT -= dt) <= 0) { routeT = .12; trail.route = world.route(ride.x, ride.z, ride.h); trail.free = world.route.free; }
   group.step(dt, ride, trail, world.colliders, map.area.r, camera.position);
   bike.animate(dt, { wheelW: out.wheelW, frontW: out.frontW, crankW: out.crankW, steer: ride.steer * 1.4 });
@@ -492,9 +513,9 @@ function step(dt) {
     $('area').textContent = dm < 70 ? 'Titik kumpul · ' + map.meet.label : map.meet ? `${map.area.label} · ${Math.round(dm)} m ke titik kumpul` : map.area.label;
     const st = style.text; $('combo').className = st ? 'show ' + st[2] : '';
     if (st) { $('comboA').textContent = st[0]; $('comboB').textContent = st[1]; }
-    $('style').textContent = style.summary;
+    $('style').textContent = HP ? style.summary.split(' · ')[0] : style.summary;
     $('bAllWalk').textContent = group.walk ? 'Semua naik' : 'Semua turun'; $('bAllWalk').classList.toggle('on', group.walk);
-    $('bWalk').textContent = ride.walk ? 'Naik' : 'Turun';
+    $('bWalk').textContent = ride.walk ? 'Naik sepeda' : 'Turun sepeda'; document.body.classList.toggle('walk', !!ride.walk);
     drawMinimap();
   }
 }

@@ -2,7 +2,7 @@
 <html lang="id">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Sepeda Madiun — Tahap 0</title>
 <meta name="claude:search" content="Game 3D bersepeda lipat di jalan-jalan kota yang dibangun dari peta OpenStreetMap, dengan rumah beratap genteng, ruko, pohon peneduh dan alun-alun. Pemain mengayuh, memindah gigi, mengerem dan berbelok dengan sepeda yang miring di tikungan, sambil melihat kecepatan, nama jalan dan minimap. Mirip simulator bersepeda santai pagi hari dengan kamera orang ketiga.">
 
@@ -38,21 +38,9 @@
   #help{position:fixed;left:50%;top:14px;transform:translateX(-50%);padding:10px 16px;font-size:13px;color:var(--mut);text-align:center}
   #help b{color:var(--fg);font-weight:600}
   #help.hide{display:none}
-  #touch{display:none;position:fixed;inset:auto 0 0 0;pointer-events:none}
-  #touch button{pointer-events:auto;touch-action:none;position:fixed;bottom:220px;width:76px;height:76px;border-radius:50%;font-size:15px;font-weight:650;background:rgba(14,17,22,.55)}
-  #touch small{display:block;font-size:10px;font-weight:500;color:var(--mut);line-height:1}
-  #touch .hop{right:184px}
-  #touch .up{bottom:304px;font-size:14px}
-  #touch .bel{left:184px}
-  @media (max-width:480px){#touch .hop{right:16px;bottom:304px}#touch .bel{left:auto;right:100px;bottom:304px}#combo{top:190px}}
-  #touch button.on{background:rgba(44,90,160,.8)}
-  /* HP tegak: panel bawah satu baris yang bisa digeser, minimap di atasnya */
-  @media (pointer:coarse) and (max-width:480px){#bl{flex-wrap:nowrap;overflow-x:auto;max-width:calc(100vw - 28px);scrollbar-width:none}#bl>*{flex:none}#mini{width:130px;height:130px;bottom:80px}#attr{right:auto;left:14px;bottom:70px;max-width:210px}}
-  /* HP lanskap: minimap dan tombol lebih kecil supaya tombol gigi tidak tertutup */
-  @media (pointer:coarse) and (max-height:480px){#mini{width:124px;height:124px}#attr{right:150px}#bl{max-width:calc(100vw - 166px)}#touch button{width:68px;height:68px;bottom:146px;font-size:13px}#touch .up{bottom:220px}#combo{top:12px}#comboA{font-size:21px}#comboB{font-size:14px}}
+  #touch,#bMenu{display:none}
   #toast{position:fixed;left:50%;top:70px;transform:translateX(-50%);padding:10px 14px;max-width:min(90vw,420px);font-size:13px;text-align:center;display:none;z-index:5}
   #toast.show{display:block}
-  @media (pointer:coarse){#touch{display:block}#help{display:none}}
   #load{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:#1b1f25;z-index:9}
   #load h1{margin:0;font-size:22px}
   #loadBar{width:min(320px,70vw);height:6px;border-radius:3px;background:rgba(255,255,255,.1);overflow:hidden}
@@ -62,6 +50,47 @@
   #groupBox.open{display:flex}
   #groupBox .gt{font-weight:650;margin-bottom:2px}
   #groupBox label{display:flex;gap:8px;align-items:center;cursor:pointer}
+
+  /* ---------- HP: tengah layar kosong, tombol kecil tembus pandang di sudut bawah, sisanya di menu ---------- */
+  @media (pointer:coarse){
+    :root{--l:max(14px,env(safe-area-inset-left));--r:max(14px,env(safe-area-inset-right));--t:max(12px,env(safe-area-inset-top));--b:max(16px,env(safe-area-inset-bottom))}
+    #help,#area,#cad,#gear,#gearRow,#bl label[for]{display:none}
+    #tl,#tr{background:none;border:0;padding:0;text-shadow:0 1px 4px rgba(0,0,0,.7);pointer-events:none}
+    #mini{left:var(--l);top:var(--t);right:auto;bottom:auto;width:74px;height:74px;border-width:1.5px;box-shadow:none;opacity:.88;pointer-events:none}
+    #tl{left:calc(var(--l) + 84px);top:calc(var(--t) + 4px);max-width:38vw}
+    #street{font-size:13px;line-height:1.25;min-height:0}
+    #style{font-size:11px}
+    #tr{right:calc(var(--r) + 54px);top:calc(var(--t) + 2px);min-width:0;white-space:nowrap}
+    #spd{font-size:32px;line-height:40px}
+    #spd+small{color:var(--fg);font-size:11px;margin-left:3px}
+    #bMenu{display:grid;place-items:center;position:fixed;right:var(--r);top:var(--t);width:44px;height:44px;padding:0;border-radius:50%;z-index:4}
+    #bMenu,#touch button{background:rgba(14,17,22,.26);border:1px solid rgba(255,255,255,.28)}
+    svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;display:block;pointer-events:none;filter:drop-shadow(0 1px 2px rgba(0,0,0,.45))}
+    #touch{display:block;position:fixed;inset:0;pointer-events:none}
+    #touch button{pointer-events:auto;touch-action:none;position:fixed;display:grid;place-items:center;align-content:center;gap:1px;padding:0;width:58px;height:58px;border-radius:50%;font-size:10px;line-height:1;font-weight:600;text-shadow:0 1px 3px rgba(0,0,0,.7)}
+    #touch button.on{background:rgba(255,255,255,.34);border-color:#fff}
+    #touch [data-t=left]{left:var(--l);bottom:var(--b)}
+    #touch [data-t=right]{left:calc(var(--l) + 70px);bottom:var(--b)}
+    #touch [data-t=pedal]{right:var(--r);bottom:var(--b);width:74px;height:74px}
+    #touch [data-t=brake]{right:calc(var(--r) + 86px);bottom:var(--b)}
+    #touch [data-t=hop]{right:calc(var(--r) + 74px);bottom:calc(var(--b) + 70px);width:50px;height:50px}
+    #touch [data-t=wheelie]{right:calc(var(--r) + 6px);bottom:calc(var(--b) + 88px);width:50px;height:50px}
+    #touch [data-t=bell]{left:calc(var(--l) + 4px);bottom:calc(var(--b) + 70px);width:50px;height:50px}
+    #touch .foot{display:none!important}
+    body.walk #touch [data-t=wheelie],body.walk #touch [data-t=hop]{display:none}
+    body.walk #touch .foot{display:grid!important;right:calc(var(--r) + 12px);bottom:calc(var(--b) + 88px);width:50px;height:50px}
+    #bl{display:none;left:auto;right:var(--r);top:calc(var(--t) + 52px);bottom:auto;width:min(300px,calc(100vw - 28px));max-width:none;max-height:calc(100dvh - var(--t) - 66px);overflow-y:auto;grid-template-columns:1fr 1fr;gap:8px;padding:10px;z-index:4;background:rgba(14,17,22,.88);scrollbar-width:none}
+    body.manual #gearRow{display:flex;pointer-events:auto;margin-top:4px}body.manual #gear{display:block;font-size:11px;color:var(--fg)}#gearRow button{width:42px;height:36px;background:rgba(14,17,22,.26)}
+    body.menu #bl{display:grid}
+    body.menu #touch{opacity:.25}body.menu #combo{opacity:0}#bFull{grid-column:1/-1}
+    #bl button,#bl select{min-height:42px;padding:6px 8px;font-size:13px;width:100%}
+    #groupBox{position:static;grid-column:1/-1;background:none;border:0;padding:2px 4px;min-width:0}
+    #groupBox label{min-height:34px}
+    #attr{left:50%;right:auto;bottom:4px;transform:translateX(-50%);font-size:9px;opacity:.7;white-space:nowrap}
+    #toast{top:calc(var(--t) + 84px);max-width:min(80vw,340px);font-size:12px;padding:8px 12px}
+    #combo{top:calc(var(--t) + 4px)}#comboA{font-size:20px}#comboB{font-size:13px}
+  }
+  @media (pointer:coarse) and (max-width:480px){#combo{top:calc(var(--t) + 92px)}}
 </style>
 </head>
 <body>
@@ -83,6 +112,8 @@
   <button id="bCam">Kamera: Belakang</button>
   <button id="bSound">Suara: mati</button>
   <button id="bGroup">Rombongan</button>
+  <button id="bGear" style="display:none">Gigi: otomatis</button>
+  <button id="bWalk" style="display:none">Turun sepeda</button>
   <button id="bAllWalk">Semua turun</button>
   <button id="bMeet" style="display:none">Ke titik kumpul</button>
   <button id="bFull">Layar penuh</button>
@@ -91,15 +122,16 @@
 <canvas id="mini" width="380" height="380"></canvas>
 <div id="attr"></div>
 <div id="toast" class="card"></div>
+<button id="bMenu" aria-label="Menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14M5 16h14"/></svg></button>
 <div id="touch">
-  <button data-t="left" style="left:16px">◀</button>
-  <button data-t="right" style="left:100px">▶</button>
-  <button data-t="brake" style="right:100px">Rem<small>mundur</small></button>
-  <button data-t="hop" class="hop">Lompat</button>
-  <button data-t="wheelie" class="up" style="left:16px">Wheelie</button>
-  <button data-t="bell" class="bel">Bel</button>
-  <button data-t="walk" id="bWalk" class="up" style="left:100px">Turun</button>
-  <button data-t="pedal" style="right:16px">Kayuh</button>
+  <button data-t="left" aria-label="Belok kiri"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+  <button data-t="right" aria-label="Belok kanan"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+  <button data-t="bell" aria-label="Bel"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16v-5a6 6 0 0 1 12 0v5l1.5 2h-15zM10.5 21h3"/></svg></button>
+  <button data-t="brake" aria-label="Rem, tahan saat berhenti untuk mundur"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="1.5"/></svg>Rem</button>
+  <button data-t="hop" aria-label="Lompat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V5M7.5 9.5L12 5l4.5 4.5M6 20h12"/></svg>Lompat</button>
+  <button data-t="wheelie" aria-label="Tahan untuk wheelie"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="7" cy="17" r="3.5"/><circle cx="17" cy="8" r="3.5"/><path d="M9.5 14.5l5-4.2"/></svg>Wheelie</button>
+  <button data-t="walk" class="foot" aria-label="Naik sepeda"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V6M7 11l5-5 5 5"/></svg>Naik</button>
+  <button data-t="pedal" aria-label="Kayuh"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12l6-6 6 6M6 19l6-6 6 6"/></svg>Kayuh</button>
 </div>
 <div id="load"><h1>Sepeda Madiun</h1><div id="loadBar"><div id="loadFill"></div></div><div id="loadTxt">Memuat…</div></div>
 
