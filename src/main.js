@@ -25,14 +25,14 @@ const RIDER_MANIFEST = 'assets/riders/rider_v1_parts.json';
 const qp = new URLSearchParams(location.search).get('q');
 const MOBILE = qp ? qp === 'lo' : (matchMedia('(pointer:coarse)').matches || /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent));
 const Q = MOBILE
-  ? { aa: false, dprMax: 1.5, dprMin: .75, shadow: 1024, shadowR: 28, fogNear: 180, fogFar: 340, far: 420 }
-  : { aa: true, dprMax: 1.25, dprMin: .9, shadow: 2048, shadowR: 60, fogNear: 420, fogFar: 1150, far: 1500 };
+  ? { aa: true, dprMax: 2, dprMin: 1.25, shadow: 1024, shadowR: 28, fogNear: 180, fogFar: 340, far: 420 }
+  : { aa: false, dprMax: 1.25, dprMin: .9, shadow: 2048, shadowR: 60, fogNear: 420, fogFar: 1150, far: 1500 };
 Q.chunk = +new URLSearchParams(location.search).get('chunk') || 128;
 let dpr = Math.min(devicePixelRatio || 1, Q.dprMax);
 
 /* ---------- renderer & suasana pagi ---------- */
 const canvas = $('c');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: Q.aa, powerPreference: 'high-performance' });
 renderer.setPixelRatio(dpr);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.0;
@@ -391,22 +391,30 @@ function drawMinimap() {
 const camPos = new THREE.Vector3(), camLook = new THREE.Vector3(), tmp = new THREE.Vector3();
 let routeT = 0, helpT = 6, shake = 0;
 let last = performance.now(), hud = 0, camInit = false;
-// resolusi menyesuaikan: turun bila frame lambat, naik lagi bila longgar
-const perf = { acc: 0, n: 0, good: 0, warm: 2 };
+// resolusi menyesuaikan: turun bila frame lambat, naik lagi bila longgar. Kalau turun tidak membuat lebih cepat
+// (mis. HP dibatasi 30 fps oleh mode hemat daya), resolusi dikembalikan supaya gambar tidak buram percuma.
+const perf = { acc: 0, n: 0, good: 0, warm: 2, tried: null, hold: 0, top: Q.dprMax, thin: false };
 function adapt(ms) {
+  if (ms > 400) { perf.acc = perf.n = 0; return; }              // baru kembali dari tab lain
   perf.acc += ms; perf.n++;
   if (perf.acc < 1500) return;
   const avg = perf.acc / perf.n; perf.acc = perf.n = 0;
   if (perf.warm > 0) { perf.warm--; return; }
-  let nd = dpr;
-  if (avg > 21 && dpr > Q.dprMin) { nd = Math.max(Q.dprMin, dpr - (avg > 30 ? .25 : .125)); perf.good = 0; }
-  else if (avg < 16.2 && dpr < Math.min(devicePixelRatio || 1, Q.dprMax)) { if (++perf.good >= 3) { nd = Math.min(Q.dprMax, dpr + .125); perf.good = 0; } }
+  const T = perf.tried, max = Math.min(devicePixelRatio || 1, perf.top); let nd = dpr; perf.tried = null;
+  if (perf.hold > 0) perf.hold--;
+  if (T && avg > 21 && avg > T.avg * .93) { nd = T.dpr; perf.hold = 20; }
+  else if (avg > 21 && !perf.hold) {
+    perf.good = 0;
+    if (dpr > Q.dprMin) { perf.tried = { dpr, avg }; if (perf.rose) { perf.top = Math.max(Q.dprMin, dpr - .125); perf.rose = false; } nd = Math.max(Q.dprMin, dpr - (avg > 30 ? .25 : .125)); }
+    else if (MOBILE && avg > 26 && !perf.thin) { perf.thin = true; renderer.shadowMap.autoUpdate = false; }   // HP lemah: bayangan diperbarui tiap 2 frame
+  } else if (avg < 17.5 && dpr < max) { if (++perf.good >= 3) { nd = Math.min(max, dpr + .125); perf.good = 0; perf.rose = true; } }
   else perf.good = 0;
   if (post && avg > 26 && dpr <= Q.dprMin && post.level > 0) post.level = 0; // laptop lemah: matikan AO dan pantulan
   if (nd !== dpr) { dpr = nd; renderer.setPixelRatio(dpr); resize(); }
 }
 function loop(t) {
   const ms = t - last, dt = Math.min(.05, ms / 1000); last = t;
+  if (perf.thin && (perf.odd = !perf.odd)) renderer.shadowMap.needsUpdate = true;
   step(dt);
   if (post) post.render(uTime.value); else renderer.render(scene, camera);
   if (!document.hidden && ms < 200) adapt(ms);
@@ -496,4 +504,4 @@ function resize() {
   renderer.setSize(w, h, false); if (post) post.setSize(w * dpr, h * dpr); camera.aspect = w / h; camera.updateProjectionMatrix();
 }
 addEventListener('resize', resize); resize();
-window.__game = { get people() { return people; }, style, audio, ringBell, bubbles, post, trail, group, get world() { return world; }, MOBILE, get dpr() { return dpr; }, get buddies() { return buddies; }, get meLabel() { return meLabel; }, get rider() { return rider; }, get map() { return map; }, get ride() { return ride; }, get bike() { return bike; }, step, keys, touch, camera, renderer, scene };
+window.__game = { adapt, perf, get people() { return people; }, style, audio, ringBell, bubbles, post, trail, group, get world() { return world; }, MOBILE, get dpr() { return dpr; }, get buddies() { return buddies; }, get meLabel() { return meLabel; }, get rider() { return rider; }, get map() { return map; }, get ride() { return ride; }, get bike() { return bike; }, step, keys, touch, camera, renderer, scene };
