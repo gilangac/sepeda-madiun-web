@@ -1,7 +1,9 @@
 import * as THREE from 'three';
-import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { TAU, canvasTex, rng, noise, GeoBuf, ribbon, disc, polyFill, chunkify } from './geo.js';
 import { buildKit } from './kit.js';
+import { wetRoad, weather, lawn } from './surface.js';
+import { buildTrees, buildGrass, buildDrift, buildBirds } from './nature.js';
 
 const TEX = {};
 function textures() {
@@ -58,7 +60,7 @@ export function buildWorld(map, scene, renderer, opt = {}) {
     else polyFill(paved, a.p, .01, 1 / 6);
   }
   for (const w of map.water) ribbon(water, w.p, -w.w / 2, w.w / 2, .03, 1 / 10);
-  const mGrass = new THREE.MeshStandardMaterial({ map: T.grass, roughness: 1 });
+  const mGrass = lawn(new THREE.MeshStandardMaterial({ map: T.grass, roughness: 1, envMapIntensity: .6 }));
   const mWater = new THREE.MeshStandardMaterial({ color: 0x3d5a55, roughness: .08, metalness: .2 });
   const mPaved = new THREE.MeshStandardMaterial({ map: T.concrete, roughness: .9, color: 0xd8d4ca });
   for (const [b, m] of [[grass, mGrass], [water, mWater], [paved, mPaved]]) {
@@ -109,10 +111,10 @@ export function buildWorld(map, scene, renderer, opt = {}) {
     }
   }
   const mats = {
-    asphalt: new THREE.MeshStandardMaterial({ map: T.asphalt, roughness: .92 }),
-    pave: new THREE.MeshStandardMaterial({ map: T.paving, roughness: .9 }),
+    asphalt: wetRoad(new THREE.MeshStandardMaterial({ map: T.asphalt, roughness: .92 }), { mask: !opt.lite }),
+    pave: wetRoad(new THREE.MeshStandardMaterial({ map: T.paving, roughness: .9 }), { puddle: .55, detail: 0, mask: !opt.lite }),
     dirt: new THREE.MeshStandardMaterial({ map: T.ground, color: 0xb9a888, roughness: 1 }),
-    walk: new THREE.MeshStandardMaterial({ map: T.paving, roughness: .9, color: 0xe2dccf }),
+    walk: wetRoad(new THREE.MeshStandardMaterial({ map: T.paving, roughness: .9, color: 0xe2dccf }), { puddle: .5, detail: 0, mask: !opt.lite }),
     mark: new THREE.MeshStandardMaterial({ color: 0xf2f2ee, roughness: .6 }),
     yellow: new THREE.MeshStandardMaterial({ color: 0xe8c33a, roughness: .6 }),
   };
@@ -123,61 +125,51 @@ export function buildWorld(map, scene, renderer, opt = {}) {
 
   // bangunan, perabot jalan
   const roadDist = buildRoadDist(map);
-  const extra = buildKit(map, group, roadDist);
+  const kit = new THREE.Group(); group.add(kit);
+  const extra = buildKit(map, kit, roadDist);
+  kit.traverse(o => { if (o.isMesh && o.material.vertexColors && !o.material.transparent && !o.material.alphaTest) weather(o.material); });
+  buildKerbs(map, group, roadDist);
 
   // pohon
-  const trees = buildTrees(map.trees, opt.lite ? 1 : 2);
+  const trees = buildTrees(map.trees, opt.lite);
   group.add(trees);
 
   // lampu jalan & lampu lalu lintas
   group.add(buildLamps(map.lamps));
   group.add(buildSignals(map.signals));
   chunkify(group, opt.chunk || 128);
+  // hiasan hidup di sekitar pemain
+  const park = map.areas.filter(a => a.t === 'grass').sort((a, b) => b.p.length - a.p.length)[0];
+  const drift = buildDrift(opt.lite ? 40 : 110), grassFx = opt.lite ? null : buildGrass(map);
+  group.add(drift); if (grassFx) group.add(grassFx);
+  group.add(buildBirds(park ? -20 : 0, 0, opt.lite ? 14 : 26));
+  const update = (x, z, cam) => { drift.userData.update(cam); if (grassFx) grassFx.userData.update(cam.x + (x - cam.x) * 1.5, cam.z + (z - cam.z) * 1.5); };
 
-  return { group, colliders: buildColliders(map, extra), roadIndex: buildRoadIndex(map) };
+  return { group, update, colliders: buildColliders(map, extra), roadIndex: buildRoadIndex(map) };
 }
 
-function buildTrees(list, detail = 2) {
-  const g = new THREE.Group();
-  const trunkG = new THREE.CylinderGeometry(.16, .26, 3.2, 7); trunkG.translate(0, 1.6, 0);
-  const blobs = [];
-  const r = rng(5);
-  for (const [x, y, z, s] of [[0, 4.7, 0, 2.3], [1.5, 4.2, .7, 1.7], [-1.4, 4.4, -.8, 1.8], [.3, 5.7, -.4, 1.6], [-.6, 4.1, 1.4, 1.5], [1, 5.2, -1.2, 1.4], [-1.2, 5.4, .6, 1.3]]) {
-    let b = new THREE.IcosahedronGeometry(s, detail);
-    b.deleteAttribute('normal'); b.deleteAttribute('uv'); b = mergeVertices(b);
-    const p = b.attributes.position, uv = [];
-    for (let i = 0; i < p.count; i++) {
-      const vx = p.getX(i), vy = p.getY(i), vz = p.getZ(i);
-      const k = 1 + .16 * Math.sin(vx * 2.7 + vz * 1.9) * Math.cos(vy * 3.1 + vx) + (r() - .5) * .12;
-      p.setXYZ(i, vx * k, vy * k * .82, vz * k);
-      uv.push(Math.atan2(vz, vx) / TAU * 3 + .5, vy / s * .8 + .5);
+// kanstin hitam-putih di tepi jalan besar; terputus di persimpangan
+function buildKerbs(map, group, roadDist) {
+  const b = new GeoBuf(true), W = { r: .74, g: .73, b: .69 }, K = { r: .035, g: .035, b: .038 }, H = .13, D = .2;
+  for (const r of map.roads) {
+    if (!['trunk', 'primary', 'secondary', 'tertiary'].includes(r.t)) continue;
+    const p = r.p;
+    for (let i = 0; i < p.length - 2; i += 2) {
+      const ax = p[i], az = p[i + 1], L = Math.hypot(p[i + 2] - ax, p[i + 3] - az); if (L < .5) continue;
+      const ux = (p[i + 2] - ax) / L, uz = (p[i + 3] - az) / L, n = Math.max(1, Math.round(L / .8)), st = L / n;
+      for (const sg of [-1, 1]) for (let k = 0; k < n; k++) {
+        const s = (k + .5) * st, nx = -uz * sg, nz = ux * sg, o = r.w / 2, x = ax + ux * s + nx * o, z = az + uz * s + nz * o;
+        if (Math.hypot(x, z) > map.area.r || roadDist(x + nx * .3, z + nz * .3) < .22) continue;
+        const h = st / 2, c = k % 2 ? W : K, P = (t, d, y) => [x + ux * t + nx * d, y, z + uz * t + nz * d], uv = [[0, 0], [1, 0], [1, 1], [0, 1]];
+        b.face([P(-h, 0, 0), P(h, 0, 0), P(h, .03, H), P(-h, .03, H)], [-nx, .15, -nz], uv, c);
+        b.face([P(-h, .03, H), P(h, .03, H), P(h, D, H), P(-h, D, H)], [0, 1, 0], uv, c);
+        b.face([P(-h, D, 0), P(h, D, 0), P(h, D, H), P(-h, D, H)], [nx, 0, nz], uv, c);
+      }
     }
-    b.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-    b.computeVertexNormals();
-    b.translate(x, y, z); blobs.push(b);
   }
-  const canopyG = mergeGeometries(blobs);
-  const leaf = canvasTex(256, 256, (g, w, h) => {
-    g.fillStyle = '#9aa88a'; g.fillRect(0, 0, w, h);
-    for (let i = 0; i < 2600; i++) {
-      const l = 40 + r() * 70; g.fillStyle = `hsl(${70 + r() * 40},${20 + r() * 30}%,${l}%)`;
-      g.beginPath(); g.ellipse(r() * w, r() * h, 2 + r() * 5, 1 + r() * 3, r() * 3, 0, TAU); g.fill();
-    }
-    for (let i = 0; i < 500; i++) { g.fillStyle = 'rgba(10,20,5,.35)'; g.beginPath(); g.arc(r() * w, r() * h, 1 + r() * 3, 0, TAU); g.fill(); }
-  });
-  const n = list.length;
-  const trunk = new THREE.InstancedMesh(trunkG, new THREE.MeshStandardMaterial({ color: 0x4e3f32, roughness: 1 }), n);
-  const canopy = new THREE.InstancedMesh(canopyG, new THREE.MeshStandardMaterial({ color: 0xffffff, map: leaf, bumpMap: leaf, bumpScale: 2, roughness: .85 }), n);
-  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), c = new THREE.Color();
-  list.forEach(([x, z, sc], i) => {
-    q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), r() * TAU);
-    s.setScalar(sc * (.85 + r() * .3)); p.set(x, 0, z);
-    m.compose(p, q, s); trunk.setMatrixAt(i, m); canopy.setMatrixAt(i, m);
-    c.setHSL(.24 + r() * .07, .5 + r() * .2, .3 + r() * .1); canopy.setColorAt(i, c);
-  });
-  trunk.castShadow = canopy.castShadow = true; canopy.receiveShadow = true;
-  g.add(trunk, canopy);
-  return g;
+  if (!b.i.length) return;
+  const m = new THREE.Mesh(b.build(), weather(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .6 })));
+  m.receiveShadow = true; group.add(m);
 }
 
 function buildLamps(list) {

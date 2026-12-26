@@ -1,0 +1,71 @@
+import { NOISE_GLSL, uNoise, uTime } from './atmos.js';
+
+/* Tambahan shader untuk material standar: aspal basah dengan genangan, dinding kusam, rumput bervariasi. */
+
+function patch(m, id, { frag = '', color = '', rough = '', normal = '', end = '' }) {
+  m.onBeforeCompile = sh => {
+    sh.uniforms.uTime = uTime; sh.uniforms.uNoise = uNoise;
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP;')
+      .replace('#include <project_vertex>', '#include <project_vertex>\nvWP=(modelMatrix*vec4(transformed,1.)).xyz;');
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', `#include <common>\nvarying vec3 vWP; uniform float uTime;\n${NOISE_GLSL}\n${frag}`)
+      .replace('#include <color_fragment>', `#include <color_fragment>\n${color}`)
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n${rough}`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${normal}`)
+      .replace('#include <dithering_fragment>', `#include <dithering_fragment>\n${end}`);
+  };
+  m.customProgramCacheKey = () => id;
+  return m;
+}
+
+// alpha keluaran = 1 - kekuatan pantul; dibaca post.js untuk pantulan layar (SSR)
+export function wetRoad(m, { puddle = 1, detail = 1, mask = true } = {}) {
+  const k = puddle.toFixed(2), d = detail.toFixed(2);
+  return patch(m, `wet${k}${d}${mask}`, {
+    frag: 'float gPud=0., gDamp=0.;',
+    color: `{
+      vec2 w=vWP.xz;
+      float big=fbm3(w*.085+3.), md=fbm3(w*.31+11.);
+      gPud=smoothstep(.565,.625,big*.62+md*.38)*${k};
+      gDamp=clamp(smoothstep(.30,.56,big*.5+md*.5),0.,1.);
+      float patchy=smoothstep(.60,.615,vnoise(floor(w*vec2(.23,.16)+vnoise(w*.05)*2.)*7.7))*${d};
+      diffuseColor.rgb*=mix(vec3(1.),vec3(.72,.71,.70),patchy*.7);
+      float ck=abs(vnoise(w*.55+vnoise(w*1.7)*.9)-.5); float cr=(1.-smoothstep(.0,.011,ck))*smoothstep(.5,.7,vnoise(w*.13+20.))*${d};
+      diffuseColor.rgb*=1.-cr*.55;
+      diffuseColor.rgb*=vec3(1.12,1.02,.90)*mix(1.05,.66,gDamp);
+      diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.46,.44,.41),gPud);
+    }`,
+    rough: 'roughnessFactor=mix(mix(roughnessFactor,.40,gDamp),.045,gPud);',
+    normal: `{
+      vec2 w=vWP.xz; mat2 rt=mat2(.8,.6,-.6,.8); float e=.006; vec2 ex=vec2(e,0.), ez=vec2(0.,e);
+      #define GR(q) (vnoise(rt*(q)*95.)*.6+vnoise((q)*171.)*.4)
+      float a=GR(w), bx=GR(w+ex)-a, bz=GR(w+ez)-a;
+      float vd=length(vViewPosition), amp=mix(.30,.0,gPud)*exp(-vd*vd*.012);
+      vec3 wn=normalize(vec3(-bx*amp,1.,-bz*amp));
+      normal=normalize((viewMatrix*vec4(wn,0.)).xyz);
+    }`,
+    end: mask ? 'gl_FragColor.a=1.-clamp(mix(gDamp*.34,1.,gPud),0.,1.)*.96;' : '',
+  });
+}
+
+export function weather(m) {
+  return patch(m, 'weather', {
+    color: `{
+      float wn=vnoise(vec2(vWP.x+vWP.z,vWP.y*.35)*1.7), wb=vnoise(vWP.xz*.12+vWP.y*.09);
+      float low=smoothstep(0.,1.25,vWP.y+wn*.7-.2);
+      diffuseColor.rgb*=mix(vec3(.60,.56,.50),vec3(1.),low)*(.87+.19*wb);
+      float st=smoothstep(.62,.95,vnoise(vec2((vWP.x-vWP.z)*3.1,vWP.y*.16)));
+      diffuseColor.rgb*=1.-st*.13;
+    }`,
+  });
+}
+
+export function lawn(m) {
+  return patch(m, 'lawn', {
+    color: `{
+      float a=fbm3(vWP.xz*.07), b=vnoise(vWP.xz*.6);
+      diffuseColor.rgb*=mix(vec3(.62,.78,.52),vec3(1.05,.98,.72),a)*(.80+.34*b);
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.13,.095,.055),smoothstep(.66,.80,fbm3(vWP.xz*.23+40.))*.6);
+    }`,
+  });
+}

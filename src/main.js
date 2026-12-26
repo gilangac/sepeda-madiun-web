@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { sunDir, uTime, buildSky } from './atmos.js';
+import { Post } from './post.js';
 import { buildWorld } from './world.js';
 import { Bike, loadBikeAssets } from './bike.js';
 import { Ride } from './physics.js';
@@ -20,65 +22,32 @@ const RIDER_MANIFEST = 'assets/riders/rider_v1_parts.json';
 const qp = new URLSearchParams(location.search).get('q');
 const MOBILE = qp ? qp === 'lo' : (matchMedia('(pointer:coarse)').matches || /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent));
 const Q = MOBILE
-  ? { aa: false, dprMax: 1.5, dprMin: .75, shadow: 1024, shadowR: 28, fogNear: 60, fogFar: 360, far: 420 }
-  : { aa: true, dprMax: 1.75, dprMin: 1, shadow: 2048, shadowR: 45, fogNear: 90, fogFar: 620, far: 1500 };
+  ? { aa: false, dprMax: 1.5, dprMin: .75, shadow: 1024, shadowR: 28, fogNear: 180, fogFar: 340, far: 420 }
+  : { aa: true, dprMax: 1.25, dprMin: .9, shadow: 2048, shadowR: 60, fogNear: 420, fogFar: 1150, far: 1500 };
 Q.chunk = +new URLSearchParams(location.search).get('chunk') || 128;
 let dpr = Math.min(devicePixelRatio || 1, Q.dprMax);
 
 /* ---------- renderer & suasana pagi ---------- */
 const canvas = $('c');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: Q.aa, powerPreference: 'high-performance' });
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
 renderer.setPixelRatio(dpr);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.0;
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = MOBILE ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
+renderer.shadowMap.type = THREE.PCFShadowMap;
 const scene = new THREE.Scene();
-const SKY_TOP = new THREE.Color('#6f9ccf'), SKY_HZ = new THREE.Color('#dfe6e6');
-scene.fog = new THREE.Fog(SKY_HZ, Q.fogNear, Q.fogFar);
+scene.fog = new THREE.Fog(0xdfe6e6, Q.fogNear, Q.fogFar);
 const camera = new THREE.PerspectiveCamera(62, 1, .1, Q.far);
 
-const sunDir = new THREE.Vector3(.72, .42, .3).normalize(); // pagi: matahari dari timur agak selatan
-let sky;
-{
-  const g = new THREE.SphereGeometry(Q.far * .8, 32, 16);
-  const m = new THREE.ShaderMaterial({
-    side: THREE.BackSide, depthWrite: false, fog: false,
-    uniforms: { top: { value: SKY_TOP }, hz: { value: SKY_HZ }, sun: { value: sunDir } },
-    vertexShader: 'varying vec3 vd; void main(){ vd=normalize(position); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
-    fragmentShader: `uniform vec3 top,hz,sun; varying vec3 vd;
-      void main(){ float h=max(vd.y,0.); vec3 c=mix(hz,top,pow(h,.55));
-        float s=max(dot(vd,sun),0.); c+=vec3(1.,.85,.6)*(pow(s,600.)*6.+pow(s,12.)*.25);
-        if(vd.y<0.) c=mix(hz,vec3(.45,.43,.38),min(-vd.y*4.,1.));
-        gl_FragColor=vec4(c,1.); }`,
-  });
-  sky = new THREE.Mesh(g, m); sky.frustumCulled = false;
-  scene.add(sky);
-}
-{
-  // environment untuk pantulan krom
-  const es = new THREE.Scene();
-  const g = new THREE.SphereGeometry(50, 32, 16);
-  const m = new THREE.ShaderMaterial({
-    side: THREE.BackSide,
-    uniforms: { top: { value: SKY_TOP }, hz: { value: SKY_HZ }, sun: { value: sunDir } },
-    vertexShader: 'varying vec3 vd; void main(){ vd=normalize(position); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
-    fragmentShader: `uniform vec3 top,hz,sun; varying vec3 vd;
-      void main(){ float h=vd.y; vec3 c=h>0.?mix(hz,top,pow(h,.5))*1.3:mix(vec3(.35,.33,.3),vec3(.12,.11,.1),min(-h*3.,1.));
-        float s=max(dot(vd,sun),0.); c+=vec3(1.,.9,.7)*pow(s,40.)*8.; gl_FragColor=vec4(c,1.); }`,
-  });
-  es.add(new THREE.Mesh(g, m));
-  const pm = new THREE.PMREMGenerator(renderer);
-  scene.environment = pm.fromScene(es, .02).texture;
-  scene.environmentIntensity = .9;
-}
-const sun = new THREE.DirectionalLight(0xfff0d8, 2.6);
+const sky = buildSky(scene, renderer, Q.far, MOBILE);
+const post = MOBILE ? null : new Post(renderer, scene, camera);
+const sun = new THREE.DirectionalLight(0xffc98c, 5.2);
 sun.castShadow = true;
 sun.shadow.mapSize.set(Q.shadow, Q.shadow);
 Object.assign(sun.shadow.camera, { left: -Q.shadowR, right: Q.shadowR, top: Q.shadowR, bottom: -Q.shadowR, near: 1, far: 260 });
 sun.shadow.bias = -.0004; sun.shadow.normalBias = .03;
 scene.add(sun, sun.target);
-scene.add(new THREE.HemisphereLight(0xbcd2ec, 0x6b6253, .85));
+scene.add(new THREE.HemisphereLight(0xd2d4d6, 0x8a7558, .55));
 
 /* ---------- input ---------- */
 const keys = new Set();
@@ -362,6 +331,7 @@ function drawMinimap() {
 
 /* ---------- loop ---------- */
 const camPos = new THREE.Vector3(), camLook = new THREE.Vector3(), tmp = new THREE.Vector3();
+let helpT = 6;
 let last = performance.now(), hud = 0, camInit = false;
 // resolusi menyesuaikan: turun bila frame lambat, naik lagi bila longgar
 const perf = { acc: 0, n: 0, good: 0, warm: 2 };
@@ -374,16 +344,18 @@ function adapt(ms) {
   if (avg > 21 && dpr > Q.dprMin) { nd = Math.max(Q.dprMin, dpr - (avg > 30 ? .25 : .125)); perf.good = 0; }
   else if (avg < 16.2 && dpr < Math.min(devicePixelRatio || 1, Q.dprMax)) { if (++perf.good >= 3) { nd = Math.min(Q.dprMax, dpr + .125); perf.good = 0; } }
   else perf.good = 0;
+  if (post && avg > 26 && dpr <= Q.dprMin && post.level > 0) post.level = 0; // laptop lemah: matikan AO dan pantulan
   if (nd !== dpr) { dpr = nd; renderer.setPixelRatio(dpr); resize(); }
 }
 function loop(t) {
   const ms = t - last, dt = Math.min(.05, ms / 1000); last = t;
   step(dt);
-  renderer.render(scene, camera);
+  if (post) post.render(uTime.value); else renderer.render(scene, camera);
   if (!document.hidden && ms < 200) adapt(ms);
   requestAnimationFrame(loop);
 }
 function step(dt) {
+  uTime.value += dt;
   const inp = input();
   const out = ride.step(dt, inp, world.colliders, map.area.r);
   trail.push(ride.x, ride.z);
@@ -417,13 +389,23 @@ function step(dt) {
     camLook.set(ride.x + fx * ahead, C.look, ride.z + fz * ahead);
     camera.position.copy(camPos); camera.up.set(0, 1, 0); camera.lookAt(camLook);
   }
-  if (camera.fov !== C.fov) { camera.fov += (C.fov - camera.fov) * Math.min(1, dt * 6); camera.updateProjectionMatrix(); }
+  // rasa kecepatan: sudut pandang melebar dan kamera sedikit bergetar
+  const fast = Math.max(0, Math.min(1, (ride.v - 3) / 8)), fovT = C.fov + (C.yaw ? 3 : 11) * fast * fast * (3 - 2 * fast);
+  if (Math.abs(camera.fov - fovT) > .01) { camera.fov += (fovT - camera.fov) * Math.min(1, dt * 3); camera.updateProjectionMatrix(); }
+  if (!C.yaw) { const u = uTime.value, k = .0016 * Math.min(1, ride.v / 6); camera.rotateX((Math.sin(u * 7.3) + Math.sin(u * 12.7)) * k); camera.rotateZ(-ride.leanA * .10 + Math.sin(u * 5.1) * k * .6); }
+  if (post) post.speed = fast;
   if (window.__freeCam) { const f = window.__freeCam; camera.position.set(...f.pos); camera.up.set(0, 1, 0); camera.lookAt(...f.look); }
-  for (const b of buddies) { const d = camera.position.distanceTo(b.label.position); b.label.visible = d > 3 && d < 60; }
+  for (const b of buddies) { const d = camera.position.distanceTo(b.label.position); b.label.visible = d > 3 && d < 60;
+    b.bike.root.visible = Math.hypot(camera.position.x - b.ride.x, camera.position.z - b.ride.z) > 1.7; } // teman yang menempel di kamera tidak menutupi layar
+  camera.updateMatrixWorld();
   sky.position.copy(camera.position);
-  sun.position.set(ride.x + sunDir.x * 120, sunDir.y * 120, ride.z + sunDir.z * 120);
-  sun.target.position.set(ride.x, 0, ride.z);
+  world.update(ride.x, ride.z, camera.position);
+  // bayangan digeser ke depan (yang terlihat) dan dikunci ke petak supaya tepinya tidak berkedip
+  const sx = Math.round((ride.x + fx * Q.shadowR * .55) / 2) * 2, sz = Math.round((ride.z + fz * Q.shadowR * .55) / 2) * 2;
+  sun.position.set(sx + sunDir.x * 120, sunDir.y * 120, sz + sunDir.z * 120);
+  sun.target.position.set(sx, 0, sz);
 
+  if (helpT > 0 && ride.v > 1 && (helpT -= dt) <= 0) $('help').classList.add('hide'); // bantuan hilang sendiri; tombol H memunculkannya lagi
   hud += dt;
   if (hud > .12) {
     hud = 0;
@@ -440,7 +422,7 @@ function step(dt) {
 
 function resize() {
   const w = innerWidth, h = innerHeight;
-  renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
+  renderer.setSize(w, h, false); if (post) post.setSize(w * dpr, h * dpr); camera.aspect = w / h; camera.updateProjectionMatrix();
 }
 addEventListener('resize', resize); resize();
-window.__game = { trail, group, get world() { return world; }, MOBILE, get dpr() { return dpr; }, get buddies() { return buddies; }, get rider() { return rider; }, get map() { return map; }, get ride() { return ride; }, get bike() { return bike; }, step, keys, touch, camera, renderer, scene };
+window.__game = { post, trail, group, get world() { return world; }, MOBILE, get dpr() { return dpr; }, get buddies() { return buddies; }, get rider() { return rider; }, get map() { return map; }, get ride() { return ride; }, get bike() { return bike; }, step, keys, touch, camera, renderer, scene };
