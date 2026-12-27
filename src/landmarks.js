@@ -63,7 +63,7 @@ export function prepLandmarks(map) {
 const medZ = x => 90.98 + (x + 38) * .1755;
 
 /* ---------- gambar bersama ---------- */
-const C = {
+export const C = {
   W: [4, 4, 24, 24], FRIZ: [48, 0, 256, 40], BFRZ: [312, 0, 256, 40], MARB: [576, 0, 256, 40], FASC: [840, 0, 176, 40],
   DOME: [0, 48, 256, 256], TAN: [264, 48, 128, 256], BLUE: [400, 48, 128, 256], DOOR: [536, 48, 128, 256], ARCH: [672, 48, 128, 256], ZIG: [808, 48, 128, 256],
   SIGN: [0, 312, 320, 128], GATE: [328, 312, 448, 72], BANN: [328, 392, 448, 72], TOWR: [784, 312, 128, 256], PLAQ: [920, 312, 96, 96], WARN: [920, 416, 96, 96], GPAN: [920, 520, 96, 160],
@@ -137,11 +137,11 @@ function atlas(lite) {
 
 /* ---------- alat bentuk ---------- */
 const col = new THREE.Color(), cache = {};
-const rgb = (hex, k = 1) => cache[hex + k] || (cache[hex + k] = (col.set(hex), { r: col.r * k, g: col.g * k, b: col.b * k }));
+export const rgb = (hex, k = 1) => cache[hex + k] || (cache[hex + k] = (col.set(hex), { r: col.r * k, g: col.g * k, b: col.b * k }));
 const uvOf = k => { const [x, y, w, h] = C[k]; return [x / 1024, 1 - (y + h) / 1024, (x + w) / 1024, 1 - y / 1024]; };
 const UW = [16 / 1024, 1 - 16 / 1024];
 
-class Shape extends GeoBuf {
+export class Shape extends GeoBuf {
   constructor() { super(true); }
   flat(pts, n, c) { this.face(pts, n, pts.map(() => UW), c); }
   // panel bergambar tegak: dari a ke b (dilihat dari luar: kiri ke kanan)

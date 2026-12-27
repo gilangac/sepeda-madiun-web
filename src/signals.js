@@ -80,6 +80,8 @@ export function planSignals(map) {
     if (map.roads.some(r => r.n !== sp.road && r.w > 2.2 && r.p.some((_, i) => i % 2 === 0 && i < r.p.length - 2 && segD(x, z, r.p, i) < r.w / 2 + 6.5))) continue;
     zebras.push(zebra(x, z, ux, uz, own ? own.w : 9, null)); break;
   }
+  // penyeberangan lain dari peta, kecuali yang menempel pada lampu merah
+  for (const c of map.crossings || []) if (!zebras.some(z => Math.hypot(z.x - c.x, z.z - c.z) < 14)) zebras.push(zebra(c.x, c.z, c.ux, c.uz, c.w, null));
   return { list, zebras };
 }
 

@@ -258,8 +258,8 @@ export class Ride {
         }
       }
     }
-    const d = Math.hypot(this.x, this.z), lim = radius - 4;
-    if (d > lim) { this.x *= lim / d; this.z *= lim / d; pushed = true; }
+    const back = colliders.limit(this.x, this.z);
+    if (back) { this.x = back[0]; this.z = back[1]; pushed = true; }
     if (bang > FALL_V && this.crash(-.3 * bang)) return;
     if (pushed) {
       if (this.v > 2.5 && this.hit <= 0) this.hit = .6;

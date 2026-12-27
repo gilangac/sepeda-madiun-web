@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { loadGLTF } from './gltf.js';
 import { phaseAt } from './signals.js';
-import { rng } from './geo.js';
+import { rng, inArea } from './geo.js';
 
 /* Pejalan kaki di sekitar pemain. Badannya memakai model pengendara yang diringankan (people_v1.glb), digambar
    dengan InstancedMesh per bagian; jilbab, rok/sarung, peci dan sanggul dibuat di sini.
@@ -72,7 +72,7 @@ export class People {
   buildPaths(map) {
     const big = map.roads.filter(r => ['trunk', 'primary', 'primary_link', 'secondary', 'tertiary'].includes(r.t)), onBig = this.world.buildRoadDist({ roads: big }), col = this.world.colliders;
     const free = (x, z) => {
-      if (onBig(x, z) < .35 || Math.hypot(x, z) > map.area.r - 12) return false;
+      if (onBig(x, z) < .35 || !inArea(map.area, x, z, 12)) return false;
       for (const c of col.near(x, z)) {
         if (c.circle) { if (Math.hypot(x - c.circle[0], z - c.circle[1]) < c.circle[2] + .32) return false; continue; }
         const p = c.poly; let inside = false;

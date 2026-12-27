@@ -194,3 +194,21 @@ export function pointInPoly(x, z, p) {
   }
   return c;
 }
+
+// apakah titik ini bagian dari peta yang boleh dijelajahi: lingkaran kawasan, ditambah jalur di sepanjang garis ext bila ada
+export function inArea(area, x, z, m = 0) { return Math.hypot(x, z) < area.r - m || (!!area.ext && nearLine(area.ext.p, x, z).d < area.ext.w - m); }
+function nearLine(p, x, z) {
+  const o = { d: 1e9, x: 0, z: 0 };
+  for (let i = 0; i < p.length - 2; i += 2) {
+    const dx = p[i + 2] - p[i], dz = p[i + 3] - p[i + 1], L = dx * dx + dz * dz, t = L ? Math.max(0, Math.min(1, ((x - p[i]) * dx + (z - p[i + 1]) * dz) / L)) : 0, X = p[i] + t * dx, Z = p[i + 1] + t * dz, d = Math.hypot(x - X, z - Z);
+    if (d < o.d) { o.d = d; o.x = X; o.z = Z; }
+  }
+  return o;
+}
+// titik terdekat yang masih di dalam kawasan, atau null bila sudah di dalam
+export function clampArea(area, x, z, m) {
+  if (inArea(area, x, z, m)) return null;
+  const d = Math.hypot(x, z), over = d - area.r + m, q = area.ext && nearLine(area.ext.p, x, z), w = q && area.ext.w - m;
+  if (q && q.d - w < over) return [q.x + (x - q.x) * w / q.d, q.z + (z - q.z) * w / q.d];
+  return [x * (area.r - m) / d, z * (area.r - m) / d];
+}

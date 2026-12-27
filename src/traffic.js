@@ -1,6 +1,7 @@
 import { clearance } from './route.js';
 import { Fleet, KINDS, NAMES } from './vehicles.js';
 import { phaseAt } from './signals.js';
+import { inArea } from './geo.js';
 
 /* Lalu lintas: kendaraan melaju di lajur kiri mengikuti jalan OSM (searah dipatuhi), berhenti di garis lampu merah,
    pelan di tikungan dan polisi tidur, menjaga jarak, memberi jalan ke pejalan kaki, dan menyalip sepeda lewat kanan
@@ -56,7 +57,7 @@ export class Traffic {
     const c = []; let sum = 0;
     for (const n of e.b.out) {
       if (n.b === e.a || !this.line(n, o.big, o.lane)) continue; const k = e.ux * n.ux + e.uz * n.uz; if (k < -.75) continue;
-      const end = !n.b.out.some(q => q.b !== n.a) && Math.hypot(n.b.x, n.b.z) < this.R - 30; const w = (Math.exp(k * 1.6) + (n.r.n && n.r.n === e.r.n ? 1.5 : 0)) * (end ? .02 : 1) * (n.small ? .35 : 1) * this.toward(e.b, n) + 1e-6; c.push([n, w]); sum += w;
+      const end = !n.b.out.some(q => q.b !== n.a) && inArea(this.map.area, n.b.x, n.b.z, 36); const w = (Math.exp(k * 1.6) + (n.r.n && n.r.n === e.r.n ? 1.5 : 0)) * (end ? .02 : 1) * (n.small ? .35 : 1) * this.toward(e.b, n) + 1e-6; c.push([n, w]); sum += w;
     }
     let q = Math.random() * sum; for (const [n, w] of c) if ((q -= w) <= 0) return n; return c.length ? c[0][0] : null;
   }

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { sunDir, uTime, buildSky } from './atmos.js';
 import { Post } from './post.js';
+import { joinMap } from './pahlawan.js';
 import { buildWorld } from './world.js';
 import { Bike, loadBikeAssets } from './bike.js';
 import { Ride } from './physics.js';
@@ -17,7 +18,7 @@ import { cacheShadows, lightShadows, pace, pacer } from './hemat.js';
 import { Buddy, Trail, Group, nameLabel, MAX_BUDDIES, cloneBikeAssets } from './group.js';
 
 const $ = id => document.getElementById(id);
-const MAP_URL = 'map/alun2.json';
+const MAP_URL = 'map/alun2.json', MAP_ADD = 'map/pahlawan.json';     // peta tambahan: ujung utara Jalan Pahlawan
 const BIKE_GLB = 'assets/bikes/troy16/troy16_v5.glb';
 const BIKE_LITE = 'assets/bikes/troy16/troy16_v5_lite.glb';
 const BIKE_MANIFEST = 'assets/bikes/troy16/troy16_v5_parts.json';
@@ -388,7 +389,8 @@ function setupRoom() {
 async function start() {
   const prog = (t, f) => { $('loadTxt').textContent = t; $('loadFill').style.width = Math.round(f * 100) + '%'; };
   prog('Memuat peta Madiun…', .05);
-  map = await fetch(MAP_URL).then(r => r.json());
+  const [core, more] = await Promise.all([fetch(MAP_URL).then(r => r.json()), fetch(MAP_ADD).then(r => r.ok ? r.json() : null).catch(() => null)]);
+  map = joinMap(core, more);
   riders = await fetch(RIDERS_URL).then(r => r.ok ? r.json() : []).catch(() => []);
   prog('Membangun kota…', .15);
   await new Promise(r => setTimeout(r, 20));
@@ -458,10 +460,18 @@ function labelSprite(text) {
 /* ---------- minimap ---------- */
 const mm = $('mini'), mctx = mm.getContext('2d'), base = document.createElement('canvas');
 const MS = 2.2; // piksel per meter di kanvas dasar
+let baseAdd = null;                                                  // lembar kecil untuk jalur di luar lingkaran
 function drawMinimapBase() {
-  const R = map.area.r + 40; base.width = base.height = Math.ceil(R * 2 * MS);
-  const g = base.getContext('2d'), X = x => (x + R) * MS;
-  g.fillStyle = '#2a2d2a'; g.fillRect(0, 0, base.width, base.height);
+  const R = map.area.r + 40, S = Math.ceil(R * 2 * MS); paintMap(base, 0, 0, S, S);
+  if (!map.area.ext) return;
+  const p = map.area.ext.p, xs = p.filter((_, i) => i % 2 === 0), zs = p.filter((_, i) => i % 2), m = 90, x0 = Math.floor((Math.min(...xs) - m + R) * MS), z0 = Math.floor((Math.min(...zs) - m + R) * MS);
+  baseAdd = { cv: document.createElement('canvas'), x: x0, z: z0 }; paintMap(baseAdd.cv, x0, z0, Math.ceil((Math.max(...xs) + m + R) * MS) - x0, -z0);
+}
+// ox, oz: pojok lembar dalam piksel, dihitung dari pojok lembar dasar
+function paintMap(cv, ox, oz, w, h) {
+  cv.width = w; cv.height = h;
+  const R = map.area.r + 40, g = cv.getContext('2d'), X = x => (x + R) * MS;
+  g.fillStyle = '#2a2d2a'; g.fillRect(0, 0, w, h); g.translate(-ox, -oz);
   const poly = (p, fill) => { g.beginPath(); for (let i = 0; i < p.length; i += 2) g[i ? 'lineTo' : 'moveTo'](X(p[i]), X(p[i + 1])); g.closePath(); g.fillStyle = fill; g.fill(); };
   for (const a of map.areas) poly(a.p, a.t === 'water' ? '#3e6a7a' : a.t === 'grass' || a.t === 'wood' ? '#3f5a35' : '#3a3c3a');
   g.lineCap = 'round'; g.lineJoin = 'round';
@@ -488,6 +498,7 @@ function drawMinimap() {
   const sc = .9;
   mctx.scale(sc, sc);
   mctx.drawImage(base, -(ride.x + R) * MS, -(ride.z + R) * MS);
+  if (baseAdd && ride.z < -300) mctx.drawImage(baseAdd.cv, -(ride.x + R) * MS + baseAdd.x, -(ride.z + R) * MS + baseAdd.z);
   race.drawMap(mctx, ride.x, ride.z, MS, sc);
   mctx.fillStyle = '#f3efe6'; for (const o of cars.shown) { const w = (o.L > 3 ? 7 : 4) / sc; mctx.fillRect((o.x - ride.x) * MS - w / 2, (o.z - ride.z) * MS - w / 2, w, w); }
   mctx.fillStyle = '#7fd1ff'; mctx.strokeStyle = '#10161c'; mctx.lineWidth = 2 / sc;

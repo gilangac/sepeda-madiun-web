@@ -1,12 +1,13 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { TAU, canvasTex, rng, noise, GeoBuf, ribbon, disc, polyFill, chunkify } from './geo.js';
+import { TAU, canvasTex, rng, noise, GeoBuf, ribbon, disc, polyFill, chunkify, inArea, clampArea } from './geo.js';
 import { buildKit } from './kit.js';
 import { placeBumps, buildBumps } from './bumps.js';
 import { buildRoute } from './route.js';
 import { planSignals, buildSignals } from './signals.js';
 import { wetRoad, weather, lawn } from './surface.js';
 import { prepLandmarks, buildLandmarks } from './landmarks.js';
+import { prepPahlawan, buildPahlawan } from './pahlawan.js';
 import { buildTrees, buildGrass, buildDrift, buildBirds } from './nature.js';
 
 const TEX = {};
@@ -40,7 +41,7 @@ function textures() {
 
 /* ---------- dunia ---------- */
 export function buildWorld(map, scene, renderer, opt = {}) {
-  const mark0 = prepLandmarks(map);
+  const mark0 = prepLandmarks(map), pahlawan = prepPahlawan(map);
   const T = textures();
   const R = map.area.r;
   const group = new THREE.Group();
@@ -55,6 +56,11 @@ export function buildWorld(map, scene, renderer, opt = {}) {
     for (let i = 0; i < uv.count; i++) uv.setXY(i, p.getX(i) / 18, p.getZ(i) / 18);
     const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: T.ground, roughness: .95 }));
     m.receiveShadow = true; group.add(m);
+    // tanah di bawah jalur tambahan yang keluar dari lingkaran
+    if (map.area.ext) {
+      const p = map.area.ext.p, xs = p.filter((_, i) => i % 2 === 0), zs = p.filter((_, i) => i % 2), x0 = Math.min(...xs) - 260, x1 = Math.max(...xs) + 260, z0 = Math.min(...zs) - 260, z1 = Math.max(...zs), b = new GeoBuf();
+      polyFill(b, [x0, z0, x1, z0, x1, z1, x0, z1], -.012, 1 / 18); const e = new THREE.Mesh(b.build(), m.material); e.receiveShadow = true; group.add(e);
+    }
   }
 
   // area: rumput, air, halaman
@@ -94,6 +100,7 @@ export function buildWorld(map, scene, renderer, opt = {}) {
     if (['trunk', 'primary', 'secondary', 'tertiary'].includes(r.t)) {
       const my = y + .006;
       if (!r.o) dashes(r.t === 'trunk' ? mYellow : mark, r.p, 0, .12, my, 3, 5);
+      else if (r.lanes) for (let k = 1; k < r.lanes; k++) dashes(mark, r.p, -r.w / 2 + k * r.w / r.lanes, .1, my, 3, 5);
       else if (r.w > 8) { dashes(mark, r.p, -r.w / 6, .1, my, 3, 5); dashes(mark, r.p, r.w / 6, .1, my, 3, 5); }
       if (r.t !== 'tertiary') { ribbon(mark, r.p, r.w / 2 - .45, r.w / 2 - .33, my, .1); ribbon(mark, r.p, -r.w / 2 + .33, -r.w / 2 + .45, my, .1); }
     }
@@ -136,6 +143,8 @@ export function buildWorld(map, scene, renderer, opt = {}) {
   // tiang lampu merah: pohon dan lampu jalan yang menutupinya disingkirkan
   const sig = planSignals(map);
   const clear = (x, z, d) => !sig.list.some(q => { const a = (x - q.px) * q.ux + (z - q.pz) * q.uz, b = (z - q.pz) * q.ux - (x - q.px) * q.uz; return a > -14 && a < d && Math.abs(b) < d; }) && !sig.zebras.some(q => [q.a, q.b].some(e => Math.hypot(e[0] - x, e[1] - z) < 1.8));
+  let street = null;
+  if (pahlawan) { const g = new THREE.Group(); group.add(g); street = buildPahlawan(map, g, pahlawan, { ...opt, roadDist, extra, clear }); extra.push(...street); }
   map.trees = map.trees.filter(([x, z]) => clear(x, z, 4)); map.lamps = map.lamps.filter(([x, z]) => clear(x, z, 1.2) && roadDist(x, z) > -.05);   // tiang yang di peta berdiri di aspal ikut dibuang
   for (const q of sig.list) extra.push({ circle: [q.px, q.pz, .14] });
   kit.traverse(o => { if (o.isMesh && o.material.vertexColors && !o.material.transparent && !o.material.alphaTest) weather(o.material); });
@@ -155,10 +164,10 @@ export function buildWorld(map, scene, renderer, opt = {}) {
   const signals = buildSignals(sig); group.add(signals);
   group.add(drift); if (grassFx) group.add(grassFx);
   group.add(buildBirds(park ? -20 : 0, 0, opt.lite ? 14 : 26));
-  const update = (x, z, cam) => { drift.userData.update(cam); if (grassFx) grassFx.userData.update(cam.x + (x - cam.x) * 1.5, cam.z + (z - cam.z) * 1.5); };
+  const update = (x, z, cam) => { street?.update(cam.x, cam.z); drift.userData.update(cam); if (grassFx) grassFx.userData.update(cam.x + (x - cam.x) * 1.5, cam.z + (z - cam.z) * 1.5); };
 
   const colliders = Object.assign(buildColliders(map, extra), { bumps });
-  return { group, update, bumps, signals, sig, route: buildRoute(map, colliders), roadDist, buildRoadDist, colliders, roadIndex: buildRoadIndex(map) };
+  return { group, update, street: street?.plan, bumps, signals, sig, route: buildRoute(map, colliders), roadDist, buildRoadDist, colliders, roadIndex: buildRoadIndex(map) };
 }
 
 // kanstin hitam-putih di tepi jalan besar (kuning-hitam di sekitar alun-alun, pelangi di depan pendopo); terputus di persimpangan
@@ -173,7 +182,7 @@ function buildKerbs(map, group, roadDist, zebras, look) {
       const ux = (p[i + 2] - ax) / L, uz = (p[i + 3] - az) / L, n = Math.max(1, Math.round(L / .8)), st = L / n;
       for (const sg of [-1, 1]) for (let k = 0; k < n; k++) {
         const s = (k + .5) * st, nx = -uz * sg, nz = ux * sg, o = r.w / 2, x = ax + ux * s + nx * o, z = az + uz * s + nz * o;
-        if (Math.hypot(x, z) > map.area.r || roadDist(x + nx * .3, z + nz * .3) < .22) continue;
+        if (!inArea(map.area, x, z) || roadDist(x + nx * .3, z + nz * .3) < .22) continue;
         if (zebras.some(q => Math.hypot(q.a[0] - x, q.a[1] - z) < 1.9 || Math.hypot(q.b[0] - x, q.b[1] - z) < 1.9)) continue;
         const h = st / 2, c = look?.rainbow(x, z) ? RB[k % 6] : k % 2 ? look?.yellow(x, z) ? Y : W : K, P = (t, d, y) => [x + ux * t + nx * d, y, z + uz * t + nz * d], uv = [[0, 0], [1, 0], [1, 1], [0, 1]];
         b.face([P(-h, 0, 0), P(h, 0, 0), P(h, .03, H), P(-h, .03, H)], [-nx, .15, -nz], uv, c);
@@ -222,6 +231,7 @@ function buildColliders(map, extra = []) {
   }
   if (map.meetTower) { const [x, z] = map.meetTower; add({ circle: [x, z, 2.4] }, x - 3, z - 3, x + 3, z + 3); }
   return {
+    limit: (x, z) => clampArea(map.area, x, z, 4),
     near(x, z) {
       const out = new Set();
       for (let i = Math.floor((x - 2) / cell); i <= Math.floor((x + 2) / cell); i++)
