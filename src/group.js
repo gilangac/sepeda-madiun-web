@@ -141,8 +141,8 @@ export class Buddy {
     if (R) latT = Math.max(-Math.max(0, R.left), Math.min(Math.max(.1, R.right), latT));      // tetap di badan jalan
     // ada bangunan/pagar/pohon di sisi itu: merapat ke jalur tengah rombongan
     if (trail.free && Math.abs(latT) > .2) for (const f of [0, 3, 6]) {
-      const q = trail.at(lead.x, lead.z, lead.h, this.at - f);
-      while (Math.abs(latT) > .2 && !trail.free(q[0] - q[3] * latT, q[1] + q[2] * latT)) latT -= Math.sign(latT) * Math.min(.4, Math.abs(latT));
+      const q = trail.at(lead.x, lead.z, lead.h, this.at - f), ok = l => { const x = q[0] - q[3] * l, z = q[1] + q[2] * l; return trail.free(x, z) && (!trail.cars || trail.cars.clear(x, z)); };
+      while (Math.abs(latT) > .2 && !ok(latT)) latT -= Math.sign(latT) * Math.min(.4, Math.abs(latT));
     }
     this.lat += Math.max(-dt * 1.1, Math.min(dt * 1.1, latT - this.lat));
     const lat = this.lat;
@@ -190,6 +190,7 @@ export class Buddy {
     }
     // tembok/pagar tepat di arah laju: rem sampai laju yang aman
     if (r.v > 2.2 && trail.free && trail.free(r.x, r.z)) for (let d = 1; d < 1 + r.v * r.v / 9; d += .8) if (!trail.free(r.x + fx * d, r.z + fz * d)) { vd = Math.min(vd, Math.sqrt(4.4 + 9 * Math.max(0, d - 1))); break; }
+    if (trail.cars) vd = Math.min(vd, trail.cars.safe(r));                                     // kendaraan di depan
     vd = Math.max(0, Math.min(r.walk ? WALK_MAX : 12.8, vd));
     if (r.walk && (r.walkT += dt) < .45) vd = 0;
     if (onFoot && !r.walk) vd = 0;                      // berhenti dulu, baru turun

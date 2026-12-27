@@ -64,7 +64,7 @@ export class Net {
       else if (!this.on) return;
       else if (m.t === 'gone') this.lost(g, this.era);
       else if (m.t === 'list' && Array.isArray(m.l)) { this.list = m.l.slice(0, 20); this.cb.list(this.list); }
-      else if (m.t === 'w' && m.p) { if (Number.isFinite(m.c)) this.cb.clock(m.c); for (const k in m.p) if (k !== this.id && Array.isArray(m.p[k]) && okState(m.p[k][1])) this.cb.world(k, +m.p[k][0] || 0, m.p[k][1]); }
+      else if (m.t === 'w' && m.p) { if (Number.isFinite(m.c)) this.cb.clock(m.c); for (const k in m.p) if (k !== this.id && Array.isArray(m.p[k]) && okState(m.p[k][1])) this.cb.world(k, +m.p[k][0] || 0, m.p[k][1]); if (Array.isArray(m.v)) this.cb.cars?.(+m.vT || 0, m.v); }
       else if (m.t === 'bell' && m.id !== this.id) this.cb.bell(m.id);
     };
     let missAt = 0;
@@ -164,7 +164,9 @@ export class Net {
   cast(m, not) {
     const lines = new Set(); let slow = true; if (m.t === 'w') { const now = performance.now(); slow = now - this.sentR >= RATE_R; if (slow) this.sentR = now; }
     for (const [id, u] of this.conns) { if (u.c.relay) lines.add(u.c.relay); else if (id !== not && u.c.open) u.c.send(m); }
-    if (slow) for (const l of lines) l.pub('/a', { h: this.me0, ...m });
+    // siaran penerus lebih jarang: data kendaraan dari kiriman yang dilewati dititipkan ke siaran berikutnya
+    if (m.v) this.carV = { v: m.v, vT: m.vT };
+    if (slow && lines.size) { for (const l of lines) l.pub('/a', { h: this.me0, ...m, ...(m.t === 'w' ? this.carV : null) }); if (m.t === 'w') this.carV = null; }
   }
   roster() {
     if (!this.host) return;
@@ -181,7 +183,9 @@ export class Net {
     if (this.host) {
       if (!this.conns.size) return;
       const p = { ...this.latest, p0: [T, d.me] }; for (const [k, s] of d.bots) p['b:' + k] = [T, s];
-      this.cast({ t: 'w', c: d.clock, p });
+      const m = { t: 'w', c: d.clock, p };
+      if (d.cars && now - (this.sentV || 0) >= 190) { m.v = d.cars(); m.vT = T; this.sentV = now; }      // kendaraan cukup ~5 kali per detik
+      this.cast(m);
     } else if (this.up?.open) this.up.send({ t: 's', T, s: d.me });
   }
   bell() { if (!this.on) return; if (this.host) this.cast({ t: 'bell', id: 'p0' }); else if (this.up?.open) this.up.send({ t: 'bell' }); }

@@ -1,27 +1,42 @@
 import * as THREE from 'three';
 import { loadGLTF } from './gltf.js';
+import { riderMaterials } from './kitshader.js';
 
-// Pengendara dari segmen kaku (rider_v1.glb). Pose dihitung tiap frame dengan IK 2 tulang:
-// kaki ke pedal, tangan ke grip, badan condong sampai tangan terjangkau.
+// Pengendara v2: satu tubuh utuh berkulit (rider_v2.glb, dibuat tools/blender/rider_v2.py). Tulangnya datar, tanpa induk:
+// tiap frame posisi dan arah tiap tulang dihitung dengan IK 2 tulang (kaki ke pedal, tangan ke grip, badan condong sampai
+// tangan terjangkau), lalu kulit dan kain mengikuti lewat bobot sendi.
 // Ruang kerja = ruang lokal model sepeda (x depan, y atas, z kanan).
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const UP = V(0, 1, 0);
-const GROUND = .012;      // telapak di atas aspal (ruang model)
+const GROUND = .004;      // telapak di atas aspal (ruang model)
 
 export const RIDER_DEFAULT = {
   height: 1.70, skin: '#b98a6a', hair: '#1d1915',
-  jersey: '#1f3f7a', jersey_accent: '#f2f2f2', sleeve: 'short',
-  shorts: '#1b1c1f', pants: 'short', socks: '#ededed',
-  shoes: '#2a2b2e', sole: '#e8e6df', gloves: '#1b1c1f',
+  top: 'tee', shirt: '#e9e7e0', print: null, print_color: '#1b1c1f',      // top: tee, long (lengan panjang), polo; print: star, sun, text, stripes
+  inner: null,            // warna dalaman lengan panjang di balik kaos pendek; null = tanpa dalaman
+  shorts: '#1b1c1f', pants: 'cargo', patch: false,                         // pants: cargo atau short
+  socks: '#f0f0ee', sock_stripe: '#1b1c1f', shoes: '#2a2b2e', shoe_accent: null, sole: '#e8e6df', laces: '#e8e6df', laces2: null,
+  hair_style: 'curtain',  // curtain, messy, short
   helmet: true, helmet_color: '#f0f0f0', helmet_accent: '#1b1c1f',
-  glasses: true, glasses_frame: '#151618', lens: '#202a30',
+  glasses: false, glasses_frame: '#151618', lens: '#202a30', lens2: null,
+  face: null,             // ragam wajah [bulat, tirus, kotak], masing-masing 0..1
 };
 
 export async function loadRiderAssets(glbUrl, manifestUrl) {
-  const manifest = await fetch(manifestUrl).then(r => r.json());
-  const gltf = await loadGLTF(glbUrl);
-  return { gltf, manifest };
+  const tex = u => new THREE.TextureLoader().loadAsync(u), base = manifestUrl.replace(/_parts\.json$/, ''), lite = /_lite/.test(glbUrl);
+  const [manifest, gltf, skin, brow, hairA, hairB] = await Promise.all([fetch(manifestUrl).then(r => r.json()), loadGLTF(glbUrl), tex(base + (lite ? '_skin_lite.jpg' : '_skin.jpg')), tex(base + '_brow.png'), tex(base + '_hair_a.png'), tex(base + '_hair_b.png')]);
+  for (const t of [hairA, hairB]) { t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.anisotropy = lite ? 2 : 8; }
+  skin.colorSpace = brow.colorSpace = THREE.SRGBColorSpace; skin.flipY = brow.flipY = false; skin.anisotropy = lite ? 2 : 8;
+  // posisi istirahat tiap tulang
+  manifest.bones.forEach(b => {
+    const x = V(...b.x), y = V(...b.y), z = V().crossVectors(x, y); b.P = V(...b.p); b.X = x; b.Y = y; b.Z = z;
+    b.inv = new THREE.Matrix4().makeBasis(x, y, z).setPosition(b.P).invert();
+  });
+  const at = n => manifest.bones.find(b => b.name === n), R = {};
+  for (const s of 'LR') { const f = at('Forearm_' + s), h = at('Hand_' + s); R[s] = Math.atan2(h.X.dot(f.Z), h.X.dot(f.X)); }
+  manifest.twist = R;
+  return { gltf, manifest, tex: { skin, brow, hairA, hairB }, lite };
 }
 
 function ik2(A, C, l1, l2, pole, outB) {
@@ -44,44 +59,49 @@ function place(obj, A, B, front, up = false) {
   obj.position.copy(A);
 }
 
+const SHADOW = /Head|Limbs|Tee|Inner|Pants|Shoes|Helmet|Hair/;
+
 export class Rider {
-  constructor({ gltf, manifest }, cfg) {
-    this.dims = manifest.dims;
+  constructor({ gltf, manifest, tex, lite }, cfg) {
+    this.dims = manifest.dims; this.twist = manifest.twist;
     this.group = new THREE.Group();
-    this.p = {};
-    this.mats = {};
-    const scene = gltf.scene.clone(true);
-    scene.traverse(n => {
-      if (n.isMesh) {
-        n.castShadow = true;
-        n.material = n.material.clone();
-        n.material.envMapIntensity = .55;
-        (this.mats[n.material.name] = this.mats[n.material.name] || []).push(n.material);
-      }
+    this.p = {}; this.m = {};
+    this.mats = riderMaterials(tex, manifest.dims, lite);
+    const bones = manifest.bones.map(b => { const o = new THREE.Bone(); o.name = 'Rider_' + b.name; this.p[o.name] = o; this.group.add(o); return o; });
+    this.skeleton = new THREE.Skeleton(bones, manifest.bones.map(b => b.inv));
+    gltf.scene.traverse(n => {
+      if (!n.isMesh) return;
+      const o = new THREE.SkinnedMesh(n.geometry, this.mats[n.material.name]);
+      o.name = n.name; o.bind(this.skeleton, new THREE.Matrix4());
+      o.boundingSphere = new THREE.Sphere(V(0, .9, 0), 1.5); o.castShadow = SHADOW.test(n.name); o.receiveShadow = true;
+      this.m[n.name.replace(/^R_/, '')] = o; this.group.add(o);
     });
-    for (const c of [...scene.children]) { this.p[c.name] = c; this.group.add(c); }
-    this.stop = 0; this.w = 0; this.gait = 0;
+    this.stop = 0; this.w = 0; this.gait = 0; this.t = Math.random() * 20; this.yaw = 0; this.glance = 0; this.nextG = 4 + Math.random() * 8; this.fp = false;
     this.applyCfg(cfg);
   }
 
   applyCfg(cfg) {
     const c = this.cfg = Object.assign({}, RIDER_DEFAULT, cfg || {});
-    const set = (name, hex, rough) => { for (const m of this.mats[name] || []) { m.color.set(hex); if (rough != null) m.roughness = rough; } };
-    set('MAT_R_Skin', c.skin); set('MAT_R_Hair', c.hair);
-    set('MAT_R_Jersey', c.jersey); set('MAT_R_Jersey_Accent', c.jersey_accent);
-    set('MAT_R_Arm_Lower', c.sleeve === 'long' ? c.jersey : c.skin);
-    set('MAT_R_Shorts', c.shorts);
-    set('MAT_R_Thigh_Lower', c.pants === 'short' ? c.skin : c.shorts);
-    set('MAT_R_Shin_Upper', c.pants === 'long' ? c.shorts : c.skin);
-    set('MAT_R_Socks', c.pants === 'long' ? c.shorts : c.socks);
-    set('MAT_R_Shoe', c.shoes); set('MAT_R_Shoe_Sole', c.sole); set('MAT_R_Gloves', c.gloves);
-    set('MAT_R_Helmet', c.helmet_color); set('MAT_R_Helmet_Accent', c.helmet_accent);
-    set('MAT_R_Glasses', c.glasses_frame); set('MAT_R_Lens', c.lens);
-    if (this.p.Rider_Helmet) this.p.Rider_Helmet.visible = !!c.helmet;
-    if (this.p.Rider_Glasses) this.p.Rider_Glasses.visible = !!c.glasses;
+    this.mats.paint(c);
     this.s = c.height / 1.70;
-    for (const o of Object.values(this.p)) o.scale.setScalar(this.s);
+    const f = c.face || [0, 0, 0];
+    for (const o of Object.values(this.m)) if (o.morphTargetInfluences) o.morphTargetInfluences.forEach((_, i, a) => { a[i] = i === 3 ? +!!c.helmet : f[i] || 0; });
+    for (const o of this.skeleton.bones) o.scale.setScalar(this.s);
+    this.show();
   }
+
+  // bagian yang tampak; fp = kamera mata, kepala disembunyikan supaya tidak menutupi pandangan
+  show(fp = this.fp) {
+    const c = this.cfg, m = this.m; this.fp = fp;
+    m.Tee_long.visible = c.top === 'long'; m.Tee_short.visible = c.top !== 'long'; m.Collar.visible = c.top === 'polo'; m.Inner.visible = !!c.inner && c.top !== 'long';
+    for (const k of ['cargo', 'short']) m['Pants_' + k].visible = c.pants === k || (k === 'cargo' && !m['Pants_' + c.pants]);
+    for (const k of ['Head', 'Eyes', 'Brows']) m[k].visible = !fp;
+    for (const k of ['curtain', 'messy']) m['Hair_' + k].visible = !fp && c.hair_style === k;
+    for (const k of ['Helmet', 'Liner', 'Straps']) m[k].visible = !fp && !!c.helmet;
+    for (const k of ['Glasses', 'Lens']) m[k].visible = !fp && !!c.glasses;
+  }
+
+  eyePoint(out) { const e = this.dims.eye; return this.p.Rider_Head.localToWorld(out.set(e[0], e[1], 0)); }
 
   // cari titik sadel & grip pada sepeda (dipanggil saat sepeda/varian berganti)
   attach(bike) {
@@ -139,7 +159,7 @@ export class Rider {
   // walk: turun dan menuntun di sisi kiri sepeda; stand/dip: sikap saat melompat dan mendarat (lihat physics.js)
   update(dt, { v, pedalling, walk = false, stand = 0, dip = 0, tilt = 0, fall = null, rush = 0, sway = 0 }) {
     if (!this.bike || !this.grip) return;
-    const s = this.s, D = this.dims, b = this.bike;
+    const s = this.s, D = this.dims, b = this.bike; pedalling = !!pedalling;
     // jatuh: pengendara lepas dari kemiringan sepeda, jadi ruang kerjanya diputar balik sebesar c (lihat Ride.stepFall)
     const f = fall ? fall.f : 0, m = b.model.position, G = this.group;
     if (fall) {
@@ -172,48 +192,56 @@ export class Rider {
     if (f > 0) hip.lerp(side0, f);
     // panggul condong ke depan; badan dicari agar tangan terjangkau
     const gL = V(), gR = V(); this.gripPoints(gL, gR);
-    const handDir = V(.55, -.83, 0).lerp(V(1, -.08, 0), f).normalize();
+    const handDir = V(.64, -.77, 0).lerp(V(1, -.08, 0), f).normalize();
     // menuntun: tangan kiri di setang, tangan kanan memegang sadel
     if (w > 0) gR.lerp(this.saddlePoint().add(V(.05, .02, -.05)), w);
-    const wL = gL.clone().addScaledVector(handDir, -.075 * s), wR = gR.clone().addScaledVector(handDir, -.075 * s);
+    const wL = gL.clone().addScaledVector(handDir, -D.grip * s), wR = gR.clone().addScaledVector(handDir, -D.grip * s);
     if (f > 0) { wL.lerp(V(.50 * s, .05, side0.z - .36 * s), f); wR.lerp(V(.62 * s, .05, side0.z + .25 * s), f); }
     // kedua tangan harus terjangkau (saat setang dibelokkan grip luar maju jauh)
-    const reach = (D.upper + D.fore) * s * .92, tl = (D.torso - .03) * s, shz = D.shoulder_half * s;
-    const pelvisTilt = (.55 - .47 * w) * (1 - f) + 1.5 * f;
-    const pelvisUp = V(Math.sin(pelvisTilt), Math.cos(pelvisTilt), 0);
-    const waist = hip.clone().addScaledVector(pelvisUp, D.pelvis_to_waist * s);
-    const far = m => {
-      const x = waist.x + Math.sin(m) * tl, y = waist.y + Math.cos(m) * tl;
-      return Math.max(Math.hypot(wL.x - x, wL.y - y, wL.z + shz - waist.z), Math.hypot(wR.x - x, wR.y - y, wR.z - shz - waist.z));
-    };
+    this.t += dt; this.mats.wind.set(this.t, Math.min(1.1, Math.abs(v) / 8)); const breath = Math.sin(this.t * (v > 5 ? 3.1 : 1.9)), rock = pedalling ? Math.sin(b.crankA) * (1 - f) * (1 - w) : 0;
+    const reach = (D.upper + D.fore) * s * .945, shz = D.shoulder_half * s, P = this.p;
+    const pelvisTilt = (.50 - .42 * w) * (1 - f) + 1.5 * f;
+    const turn = (a, x, y, o) => V(o.x + (x * Math.cos(a) + y * Math.sin(a)) * s, o.y + (y * Math.cos(a) - x * Math.sin(a)) * s, o.z);   // titik (depan, atas) pada badan yang condong sebesar a
+    const waist = turn(pelvisTilt, 0, D.pelvis_to_waist, hip);
+    const far = m => { const q = turn(m, ...D.shoulder, waist); return Math.max(Math.hypot(wL.x - q.x, wL.y - q.y, wL.z + shz - q.z), Math.hypot(wR.x - q.x, wR.y - q.y, wR.z - shz - q.z)); };
     let lo = .05, hi = 1.45;
-    for (let k = 0; k < 22; k++) {
-      const m = (lo + hi) / 2;
-      if (far(m) > reach) lo = m; else hi = m;
-    }
-    const phi = ((lo + hi) / 2 * (1 - w) + .13 * w) * (1 - f) + 1.53 * f, tDir = V(Math.sin(phi), Math.cos(phi), 0);
-    const fwd = V(1, 0, 0), P = this.p;
-    place(P.Rider_Pelvis, hip, hip.clone().addScaledVector(pelvisUp, -1), fwd);
-    // badan: sumbu +Y = tDir, depan tegak lurus
-    const tFront = V(Math.cos(phi), -Math.sin(phi), 0);
-    place(P.Rider_Torso, waist, waist.clone().addScaledVector(tDir, -1), tFront);
-    const neckBase = waist.clone().addScaledVector(tDir, (D.torso + .045) * s).addScaledVector(tFront, -.005 * s);
-    const nDir = tDir.clone().lerp(UP, .55).normalize();
-    place(P.Rider_Neck, neckBase, neckBase.clone().addScaledVector(nDir, -1), V(nDir.y, -nDir.x, 0));
-    const headBase = neckBase.clone().addScaledVector(nDir, D.neck * s);
-    const hDir = V(Math.sin(tilt * .85), Math.cos(tilt * .85), 0).lerp(tDir, .15).lerp(V(.72, .69, 0), f).normalize(), hFront = V(hDir.y, -hDir.x, 0);
-    for (const k of ['Rider_Head', 'Rider_Hair', 'Rider_Helmet', 'Rider_Glasses']) if (P[k]) place(P[k], headBase, headBase.clone().addScaledVector(hDir, -1), hFront);
+    for (let k = 0; k < 20; k++) { const m = (lo + hi) / 2; if (far(m) > reach) lo = m; else hi = m; }
+    const phi = ((lo + hi) / 2 * (1 - w) + .10 * w) * (1 - f) + 1.53 * f;
+    const fwd = V(1, 0, 0), side = V(0, 0, 1);
+    const axis = (a, roll = 0) => V(Math.sin(a), Math.cos(a), 0).applyAxisAngle(fwd, roll), put = (n, o, a, yaw = 0, roll = 0) => place(P[n], o, o.clone().sub(axis(a, roll)), V(Math.cos(a), -Math.sin(a), 0).applyAxisAngle(axis(a), -yaw));
+    put('Rider_Pelvis', hip, pelvisTilt, 0, rock * .035);
+    // punggung melengkung: dada lebih rebah daripada pinggang, bahu tetap di tempat yang terjangkau tangan
+    const curl = .30 * Math.min(1, phi) * (1 - f), chestA = phi + curl, shMid = turn(phi, ...D.shoulder, waist);
+    shMid.y += breath * .0022; shMid.z += rock * .010;
+    const chest = turn(chestA, D.chest[0] - D.shoulder[0], D.chest[1] - D.shoulder[1], shMid);
+    put('Rider_Chest', chest, chestA, rock * .04, rock * .03);
+    const s1 = turn(pelvisTilt, D.spine[0], D.spine[1], waist), s2 = turn(chestA, D.spine[0] - D.chest[0], D.spine[1] - D.chest[1], chest);
+    put('Rider_Spine', s1.lerp(s2, .5), (pelvisTilt + chestA) / 2);
+    // kepala: menoleh ke arah belokan, sesekali melirik ke samping
+    if ((this.nextG -= dt) < 0) { this.glance = this.glance ? 0 : (Math.random() < .5 ? -1 : 1) * (.25 + Math.random() * .4); this.nextG = this.glance ? .7 + Math.random() : 5 + Math.random() * 10; }
+    const wantYaw = (Math.max(-.7, Math.min(.7, Math.atan2(gL.x - gR.x, Math.abs(gR.z - gL.z)) * 1.1 * (1 - w))) + this.glance) * (1 - f);
+    this.yaw += (wantYaw - this.yaw) * Math.min(1, dt * 5);
+    const neckBase = turn(chestA, D.neck_base[0] - D.shoulder[0], D.neck_base[1] - D.shoulder[1], shMid);
+    const headA = (.10 + .10 * phi + tilt * .85 + breath * .006) * (1 - f) + .8 * f, neckA = chestA * .42 + headA * .58 + .12 * (1 - f);
+    put('Rider_Neck', neckBase, neckA, this.yaw * .45);
+    put('Rider_Head', turn(neckA, 0, D.neck, neckBase), headA, this.yaw);
 
     // lengan
-    const shMid = waist.clone().addScaledVector(tDir, tl);
-    for (const [side, sg, w] of [['L', -1, wL], ['R', 1, wR]]) {
-      const sh = shMid.clone().add(V(0, 0, sg * D.shoulder_half * s));
-      const el = V();
-      const pole = V(-.35, -.55, sg * .9 * (1 - .6 * wk)).lerp(V(0, .12, sg), f);
+    for (const [sd, sg, w] of [['L', -1, wL], ['R', 1, wR]]) {
+      const sh = shMid.clone(); sh.z += sg * shz;
+      const el = V(), pole = V(-.30, -.62, sg * .85 * (1 - .6 * wk)).lerp(V(0, .12, sg), f);
+      sh.addScaledVector(el.subVectors(w, sh).normalize(), .014 * s);                       // tulang belikat ikut maju
+      const cl = turn(chestA, D.clav[0] - D.shoulder[0], D.clav[1] - D.shoulder[1], shMid); cl.z += sg * D.clav[2] * s;
+      place(P['Rider_Clav_' + sd], cl, sh, V(Math.cos(chestA * .7), -Math.sin(chestA * .7), 0));
       const wr = ik2(sh, w, D.upper * s, D.fore * s, pole, el);
-      place(P['Rider_UpperArm_' + side], sh, el, fwd);
-      place(P['Rider_Forearm_' + side], el, wr, fwd);
-      place(P['Rider_Hand_' + side], wr, wr.clone().add(handDir), V(.83, .55, 0));
+      const u = V().subVectors(wr, sh).normalize(), inn = sh.clone().addScaledVector(u, V().subVectors(el, sh).dot(u)).sub(el).normalize().addScaledVector(pole.normalize(), -.15);
+      const F = P['Rider_Forearm_' + sd], H = P['Rider_Hand_' + sd], T = P['Rider_ForeTwist_' + sd];
+      place(P['Rider_UpperArm_' + sd], sh, el, inn); place(F, el, wr, inn);
+      const hf = V(-handDir.y, handDir.x, 0); place(H, wr, V().addVectors(wr, handDir), hf);
+      // puntiran tangan dibagi ke lengan bawah supaya pergelangan tidak terpilin
+      const fx = V(1, 0, 0).applyQuaternion(F.quaternion), fz = V(0, 0, 1).applyQuaternion(F.quaternion), hx = V(1, 0, 0).applyQuaternion(H.quaternion);
+      let a = Math.atan2(hx.dot(fz), hx.dot(fx)) - this.twist[sd]; a = Math.atan2(Math.sin(a), Math.cos(a)) * .55;
+      place(T, el.clone().lerp(wr, .5), wr, fx.multiplyScalar(Math.cos(a)).addScaledVector(fz, Math.sin(a)));
     }
 
     // tungkai
@@ -221,11 +249,11 @@ export class Rider {
       const hp = hip.clone().add(V(0, 0, sg * D.hip_half * s));
       let ball, pitch;
       if (side === 'L' && st > .01) {
-        const pp = this.pedalPoint(ped, V()).add(V(0, .016, 0));
+        const pp = this.pedalPoint(ped, V()).add(V(0, .009, 0));
         const ground = V(hip.x + .02, .02, -.3);
         ball = pp.lerp(ground, st); pitch = -.12 * (1 - st);
       } else {
-        ball = this.pedalPoint(ped, V()).add(V(0, .016, 0));
+        ball = this.pedalPoint(ped, V()).add(V(0, .009, 0));
         const ca = b.crankA + (side === 'L' ? Math.PI : 0);
         pitch = -.18 + .16 * Math.sin(ca + .6);
       }
@@ -243,8 +271,9 @@ export class Rider {
       const ankle = ball.clone().addScaledVector(fx, -D.ball_x * s).addScaledVector(fy, D.ankle_h * s);
       const kn = V();
       const an = ik2(hp, ankle, D.thigh * s, D.shin * s, V(1, .15, sg * .12).lerp(V(.1, -.05, sg), f), kn);
-      place(P['Rider_Thigh_' + side], hp, kn, fwd);
-      place(P['Rider_Shin_' + side], kn, an, fwd);
+      const knF = f > 0 ? V(1, 0, 0).lerp(V(.1, -1, 0), f) : fwd;        // tengkurap: lutut menghadap aspal
+      place(P['Rider_Thigh_' + side], hp, kn, knF);
+      place(P['Rider_Shin_' + side], kn, an, knF);
       place(P['Rider_Foot_' + side], an, an.clone().addScaledVector(fy, -1), fx);
     }
     this.footDown = st * (1 - w);

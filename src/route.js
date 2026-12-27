@@ -2,7 +2,7 @@
    Dipakai teman yang memimpin di depan supaya ikut tikungan, bukan garis lurus dari arah sepeda pemain. */
 
 // apakah ada ruang untuk sepeda di titik ini (di peta, sebagian bangunan dan pagar menjorok ke badan jalan)
-function clearance(colliders, m = .9) {
+export function clearance(colliders, m = .9) {
   const memo = new Map();
   const test = (x, z) => {
     for (const c of colliders.near(x, z)) {

@@ -40,7 +40,7 @@ export class Room {
   constructor(g) {
     this.g = g; this.remotes = new Map(); this.human = new Set(); this.state = 'luar'; this.msg = '';
     this.net = new Net({
-      status: s => { this.msg = s; this.draw(); }, list: l => this.setList(l), clock: c => g.clock(c),
+      status: s => { this.msg = s; this.draw(); }, list: l => this.setList(l), clock: c => g.clock(c), cars: (T, a) => g.cars.take(T, a),
       world: (id, T, s) => { const r = this.remotes.get(id); if (r) { r.push(T, s); if (this.greet && !r.bot && id === 'p0') { this.greet = false; g.goTo(s[0], s[1], s[2], Math.max(1, +this.net.id.slice(1) || 1)); } } },
       bell: id => { const r = this.remotes.get(id); if (r && r.ready) g.ring(r); },
       lost: () => { this.clear(); this.state = 'sambung'; this.msg = 'Sambungan putus, menyambung lagi…'; g.toast(this.msg); this.changed(); },
@@ -88,7 +88,7 @@ export class Room {
   step(dt, t, ride, clock) {
     if (!this.net.on) return;
     for (const r of this.remotes.values()) r.follow(dt, t);
-    this.net.send(() => ({ me: pack(ride, ride.pedalling), clock, bots: this.net.host ? this.g.buddies().map(b => [b.name, pack(b.ride, b.pedal)]) : [] }));
+    this.net.send(() => ({ me: pack(ride, ride.pedalling), clock, bots: this.net.host ? this.g.buddies().map(b => [b.name, pack(b.ride, b.pedal)]) : [], cars: () => this.g.cars.pack() }));
     // bersenggolan: tiap perangkat hanya menggeser atau menjatuhkan pemainnya sendiri
     for (const { ride: o } of this.bikes) {
       const dx = ride.x - o.x, dz = ride.z - o.z, d = Math.hypot(dx, dz); if (d >= .95 || d < 1e-6 || Math.abs(ride.y - o.y) > .2) continue;

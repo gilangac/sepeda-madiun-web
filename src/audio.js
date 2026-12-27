@@ -61,14 +61,15 @@ export class RideAudio {
     o.connect(g); g.connect(this.master); o.start(t); o.stop(t + .4);
   }
 
-  // bel sepeda "kring kring": dua rentetan ketukan pada lonceng; hz = nada tiap sepeda, k = keras-lembut (jarak)
+  // bel sepeda "ting": satu ketukan bening yang meredup pelan; hz = nada tiap sepeda, k = keras-lembut (jarak)
   bell(hz = 2350, k = 1) {
     if (!this.on || !this.ctx || k < .03) return;
-    const ctx = this.ctx, t0 = ctx.currentTime + .01, out = ctx.createGain(); out.gain.value = .16 * k; out.connect(this.master);
-    for (const [ratio, a, dec] of [[1, 1, .30], [2.41, .30, .16], [3.9, .10, .07]]) {
-      const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.value = hz * ratio; g.gain.setValueAtTime(0, t0);
-      for (const b of [0, .42]) for (let i = 0; i < 7; i++) { const t = t0 + b + i * .043; g.gain.setTargetAtTime(a * (i % 2 ? .8 : 1), t, .004); g.gain.setTargetAtTime(0, t + .014, dec); }
-      o.connect(g); g.connect(out); o.start(t0); o.stop(t0 + 2.2);
+    const ctx = this.ctx, t = ctx.currentTime + .01, out = ctx.createGain(); out.gain.value = .2 * k; out.connect(this.master);
+    // dua nada dasar yang nyaris sama memberi dengung lonceng; nada atas cepat hilang, jadi kesan ketukannya
+    for (const [ratio, a, dec] of [[1, .8, .38], [1.0025, .3, .45], [2.41, .28, .14], [3.9, .12, .05]]) {
+      const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.value = hz * ratio;
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(a, t + .003); g.gain.setTargetAtTime(0, t + .003, dec);
+      o.connect(g); g.connect(out); o.start(t); o.stop(t + 2.8);
     }
   }
 
@@ -86,6 +87,27 @@ export class RideAudio {
       e.gain.setValueAtTime(0, t + d); e.gain.linearRampToValueAtTime(a * k, t + d + .004); e.gain.setTargetAtTime(0, t + d + .006, .07);
       o.connect(e); e.connect(this.master); o.start(t + d); o.stop(t + d + .6);
     }
+  }
+
+  // klakson: dua nada lembut untuk mobil, satu nada pendek untuk motor; k = keras-lembut (jarak)
+  horn(big, k = 1) {
+    if (!this.on || !this.ctx || k < .03) return;
+    const ctx = this.ctx, t0 = ctx.currentTime + .01, lp = ctx.createBiquadFilter(), out = ctx.createGain(); lp.type = 'lowpass'; lp.frequency.value = 1500; out.gain.setValueAtTime(0, t0); lp.connect(out); out.connect(this.master);
+    for (const [a, b] of big ? [[0, .3]] : [[0, .11], [.19, .32]]) { out.gain.setTargetAtTime(.13 * k, t0 + a, .012); out.gain.setTargetAtTime(0, t0 + b, .03); }
+    for (const hz of big ? [392, 494] : [560]) { const o = ctx.createOscillator(); o.type = 'triangle'; o.frequency.value = hz; o.connect(lp); o.start(t0); o.stop(t0 + .7); }
+  }
+
+  // dengung mesin kendaraan terdekat: k = keras-lembut, hz = putaran, side = kiri (-1) … kanan (1)
+  engine(k, hz, side = 0) {
+    if (!this.on || !this.ctx) return; const ctx = this.ctx, now = ctx.currentTime;
+    if (!this.eng) {
+      const lp = ctx.createBiquadFilter(), g = ctx.createGain(), pan = ctx.createStereoPanner?.(); lp.type = 'lowpass'; lp.frequency.value = 260; lp.Q.value = .3; g.gain.value = 0;
+      const os = [1, 2.01, .5].map((m, i) => { const o = ctx.createOscillator(), a = ctx.createGain(); o.type = i ? 'sine' : 'triangle'; o.frequency.value = 60 * m; a.gain.value = [.5, .22, .4][i]; o.connect(a); a.connect(lp); o.start(); return [o, m]; });
+      const n = ctx.createBufferSource(), ng = ctx.createGain(); n.buffer = this.noise; n.loop = true; ng.gain.value = .5; n.connect(ng); ng.connect(lp); n.start(0, 1.3);
+      lp.connect(g); if (pan) { g.connect(pan); pan.connect(this.master); } else g.connect(this.master); this.eng = { lp, g, pan, os };
+    }
+    const e = this.eng; e.g.gain.setTargetAtTime(.2 * k, now, .25); if (k < .01) return;
+    for (const [o, m] of e.os) o.frequency.setTargetAtTime(hz * m, now, .25); e.lp.frequency.setTargetAtTime(180 + hz * 2.2, now, .3); e.pan?.pan.setTargetAtTime(side * .6, now, .2);
   }
 
   update(v, wheelW, driveW, back) {

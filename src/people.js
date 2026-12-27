@@ -155,7 +155,9 @@ export class People {
   }
 
   /* ---------- tiap frame ---------- */
-  step(dt, px, pz, cam, dir, bikes) {
+  // cars: kendaraan; pejalan menunggu sampai aman sebelum menyeberang
+  step(dt, px, pz, cam, dir, bikes, cars = []) {
+    const movers = [...bikes, ...cars];
     let born = this.first ? 99 : 1;
     for (const p of this.list) {
       if (p.on) { const dx = p.wx - cam.x, dz = p.wz - cam.z, d = Math.hypot(dx, dz); if (d > this.far * 1.15 || (d > this.far * .6 && (dx * dir.x + dz * dir.z) / d < 0)) p.on = false; }
@@ -164,10 +166,10 @@ export class People {
       if (p.down) { p.down.t += dt; if (p.down.t > p.down.end) p.down = null; }
       else if (p.z) {
         const z = p.z;
-        if (!p.cross) { if ((p.wait -= dt) <= 0 && this.mayCross(z, p.sp + .25, bikes)) p.cross = true; }
+        if (!p.cross) { if ((p.wait -= dt) <= 0 && this.mayCross(z, p.sp + .25, movers)) p.cross = true; }
         else {
           v = p.sp + .25;
-          if (!z.sig && bikes.some(b => Math.abs(b.v) > 1 && this.ahead(b, p, 1.1) )) v = 0;      // tahan langkah kalau sepeda nyelonong
+          if (!z.sig && movers.some(b => Math.abs(b.v) > 1 && this.ahead(b, p, 1.1) )) v = 0;      // tahan langkah kalau sepeda nyelonong
           p.q += (p.side ? -1 : 1) * v * dt; if (p.q <= 0 || p.q >= z.len) { p.q = Math.max(0, Math.min(z.len, p.q)); p.side = p.side ? 0 : 1; p.cross = false; p.wait = 3 + this.r() * 7; v = 0; }
         }
         this.zpos(p);
@@ -180,6 +182,7 @@ export class People {
       }
       // menyingkir dari sepeda
       if (!p.down) for (const b of bikes) if (Math.abs(b.v) > 1.2 && this.ahead(b, p, .95)) { this.dodge(p, b, 1.1); break; }
+      if (!p.down && !p.cross) for (const c of cars) if (c.wait > 1.5 && c.why === 'orang' && Math.abs(c.x - p.wx) < 6 && Math.abs(c.z - p.wz) < 6 && this.ahead({ x: c.x, z: c.z, h: c.h, v: 3 }, p, 1.3)) { this.dodge(p, c, 2.5); break; }      // ditunggu kendaraan: menepi
       if ((p.sideT -= dt) <= 0) p.tx = p.tz = 0;
       const ex = p.tx - p.ox, ez = p.tz - p.oz, el = Math.hypot(ex, ez), mv = p.down ? 0 : Math.min(el, dt * (p.sideT > 0 ? 2.1 : .7)); if (el > 1e-4) { p.ox += ex / el * mv; p.oz += ez / el * mv; }
       p.wx = p.x + p.ox; p.wz = p.z0 + p.oz;

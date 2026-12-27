@@ -100,19 +100,31 @@
     },
     "rider": {
       "height": 1.7,
+      "face": [
+        0,
+        0,
+        0.35
+      ],
       "skin": "#b98a6a",
       "hair": "#1d1915",
-      "sleeve": "short",
-      "pants": "short",
+      "hair_style": "curtain",
+      "top": "polo",
+      "shirt": "#f1f1ec",
+      "print": "star",
+      "print_color": "#141416",
+      "inner": "#eceaee",
+      "pants": "cargo",
+      "shorts": "#19191c",
+      "patch": true,
+      "socks": "#f4f4f2",
+      "sock_stripe": "#19191c",
+      "shoes": "#222225",
+      "sole": "#3d3d42",
+      "laces": "#17171a",
+      "laces2": "#f0f0ee",
       "helmet": true,
-      "glasses": true,
-      "jersey": "#1c1c1e",
-      "jersey_accent": "#ffcf70",
       "helmet_color": "#1c1c1e",
-      "helmet_accent": "#ffcf70",
-      "shorts": "#1b1c1f",
-      "gloves": "#1b1c1f",
-      "shoes": "#1c1c1e"
+      "helmet_accent": "#ffcf70"
     }
   },
   {
@@ -208,20 +220,32 @@
     },
     "rider": {
       "height": 1.7,
+      "face": [
+        0,
+        0.8,
+        0
+      ],
       "skin": "#b98a6a",
       "hair": "#1d1915",
-      "sleeve": "short",
+      "top": "tee",
+      "shirt": "#2459b8",
+      "print": "text",
+      "print_color": "#f4f4f4",
       "pants": "short",
-      "helmet": true,
+      "shorts": "#d9ceb8",
+      "socks": "#f4f4f4",
+      "sock_stripe": "#2459b8",
+      "shoes": "#f0f0f0",
+      "shoe_accent": "#2459b8",
+      "sole": "#f4f4f0",
+      "laces": "#f4f4f4",
       "glasses": true,
-      "jersey": "#f4f4f4",
-      "jersey_accent": "#0050d0",
+      "lens": "#1b2a4a",
+      "lens2": "#0050d0",
+      "helmet": true,
       "helmet_color": "#f4f4f4",
       "helmet_accent": "#0050d0",
-      "shorts": "#1b2a4a",
-      "socks": "#f4f4f4",
-      "shoes": "#f0f0f0",
-      "sole": "#0050d0"
+      "hair_style": "short"
     }
   },
   {
@@ -333,18 +357,29 @@
     },
     "rider": {
       "height": 1.7,
+      "face": [
+        0.8,
+        0,
+        0.2
+      ],
       "skin": "#b98a6a",
       "hair": "#1d1915",
-      "sleeve": "short",
-      "pants": "short",
+      "hair_style": "messy",
+      "top": "tee",
+      "shirt": "#5d6066",
+      "print": "sun",
+      "print_color": "#e0c22a",
+      "pants": "cargo",
+      "shorts": "#4d4f3c",
+      "socks": "#1b1c1f",
+      "sock_stripe": "#e0c22a",
+      "shoes": "#e9e6dd",
+      "shoe_accent": "#1b1c1f",
+      "sole": "#d8c9a4",
+      "laces": "#1b1c1f",
       "helmet": true,
-      "glasses": true,
-      "jersey": "#7d7f84",
-      "jersey_accent": "#d6ba00",
       "helmet_color": "#2a2b2e",
-      "helmet_accent": "#d6ba00",
-      "shorts": "#1b1c1f",
-      "socks": "#1b1c1f"
+      "helmet_accent": "#d6ba00"
     }
   },
   {
@@ -460,17 +495,29 @@
     },
     "rider": {
       "height": 1.7,
+      "face": [
+        0.2,
+        0.35,
+        0
+      ],
       "skin": "#b98a6a",
       "hair": "#1d1915",
-      "sleeve": "long",
-      "pants": "long",
+      "top": "long",
+      "shirt": "#232325",
+      "print": "text",
+      "print_color": "#e5b752",
+      "pants": "cargo",
+      "shorts": "#9a8661",
+      "socks": "#f0f0ee",
+      "sock_stripe": "#e5b752",
+      "shoes": "#232325",
+      "shoe_accent": "#e5b752",
+      "sole": "#e8e6df",
+      "laces": "#e8e6df",
       "helmet": true,
-      "glasses": true,
-      "jersey": "#232325",
-      "jersey_accent": "#e5b752",
       "helmet_color": "#232325",
       "helmet_accent": "#e5b752",
-      "shorts": "#1b1c1f"
+      "hair_style": "short"
     }
   },
   {
@@ -526,17 +573,29 @@
     },
     "rider": {
       "height": 1.7,
+      "face": [
+        0.35,
+        0,
+        0.8
+      ],
       "skin": "#b98a6a",
       "hair": "#1d1915",
-      "sleeve": "short",
-      "pants": "knee",
+      "top": "long",
+      "shirt": "#e9e9e6",
+      "print": "stripes",
+      "print_color": "#26262a",
+      "pants": "short",
+      "shorts": "#26262a",
+      "socks": "#f4f4f2",
+      "sock_stripe": "#26262a",
+      "shoes": "#8c2f2b",
+      "shoe_accent": "#f0f0ee",
+      "sole": "#f0f0ee",
+      "laces": "#f0f0ee",
       "helmet": true,
-      "glasses": true,
-      "jersey": "#d9dbe0",
-      "jersey_accent": "#26262a",
       "helmet_color": "#26262a",
       "helmet_accent": "#d9dbe0",
-      "shorts": "#26262a"
+      "hair_style": "short"
     }
   }
 ]

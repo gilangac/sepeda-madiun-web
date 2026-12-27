@@ -7,6 +7,8 @@ import { Ride } from './physics.js';
 import { RideAudio } from './audio.js';
 import { Style } from './style.js';
 import { People } from './people.js';
+import { Traffic } from './traffic.js';
+import { NAMES } from './vehicles.js';
 import { Room, Remote } from './room.js';
 import { cleanCode } from './net.js';
 import { Rider, loadRiderAssets } from './rider.js';
@@ -18,10 +20,11 @@ const BIKE_GLB = 'assets/bikes/troy16/troy16_v5.glb';
 const BIKE_LITE = 'assets/bikes/troy16/troy16_v5_lite.glb';
 const BIKE_MANIFEST = 'assets/bikes/troy16/troy16_v5_parts.json';
 const RIDERS_URL = 'data/riders.json';
-const RIDER_GLB = 'assets/riders/rider_v1.glb';
-const RIDER_LITE = 'assets/riders/rider_v1_lite.glb';
+const RIDER_GLB = 'assets/riders/rider_v2.glb';
+const RIDER_LITE = 'assets/riders/rider_v2_lite.glb';
 const PEOPLE_GLB = 'assets/riders/people_v1.glb';
-const RIDER_MANIFEST = 'assets/riders/rider_v1_parts.json';
+const PEOPLE_MANIFEST = 'assets/riders/rider_v1_parts.json';
+const RIDER_MANIFEST = 'assets/riders/rider_v2_parts.json';
 
 /* ---------- kualitas: HP lebih ringan (bisa dipaksa ?q=hi / ?q=lo) ---------- */
 const qp = new URLSearchParams(location.search).get('q');
@@ -195,7 +198,7 @@ const audio = new RideAudio();
 function toggleSound() { const on = audio.toggle(); $('bSound').textContent = 'Suara: ' + (on ? 'nyala' : 'mati'); $('bSound').classList.toggle('on', on); }
 
 /* ---------- muat ---------- */
-let people = null;
+let people = null, cars = null;
 let map, world, bike, ride, rider, riders = [];
 let bikeAssets, liteBike, pristine, riderAssets, liteRider, buddies = [];
 const trail = new Trail(), group = new Group();
@@ -207,6 +210,27 @@ function toggleAllWalk() {
   if (!on) ride.walk = ride.off = false;
   else if (ride.walk) ride.auto = false;
   else if (!ride.off) ride.toggleWalk();
+}
+/* ---------- kendaraan ---------- */
+const CARS = [['ramai', 1], ['sepi', .4], ['mati', 0]];
+let carMode = 0; try { carMode = Math.max(0, Math.min(2, +localStorage.getItem('madiun_kendaraan') || 0)); } catch (_) {}
+function setCars(k) {
+  carMode = k; cars?.setLevel(CARS[k][1]); try { localStorage.setItem('madiun_kendaraan', k); } catch (_) {}
+  $('bCar').textContent = 'Kendaraan: ' + (room?.guest ? 'ikut ruang' : CARS[k][0]);
+}
+$('bCar').onclick = () => { if (room?.guest) toast('Kendaraan di ruang ini diatur oleh tuan ruang.', 3000); else setCars((carMode + 1) % 3); $('bCar').blur(); };
+// sebelum kamera: gerakkan kendaraan, lalu cek tabrakan dengan sepeda di perangkat ini
+function stepCars(dt) {
+  if (room.state !== 'sambung' && !!cars.net !== room.guest) { cars.guest(room.guest); setCars(carMode); }
+  const mine = [ride, ...buddies.map(b => b.ride)], far = room.bikes.map(b => b.ride);
+  cars.step(dt, world.signals.userData.time(), [...mine, ...far], people.list, [ride, ...room.bikes.filter(b => !b.bot).map(b => b.ride)], camera.position, camera.getWorldDirection(tmp));
+  for (const r of mine) cars.bump(r, r === ride ? 2.6 : 3.4);
+  let near = null, nd = 40;
+  for (const o of cars.shown) {
+    const d = Math.hypot(o.x - ride.x, o.z - ride.z), k = NAMES[o.k]; if (o.horn) { o.horn = false; const v = 1 / (1 + d * .1); if (k === 'becak') audio.bell(1750, v * .8); else audio.horn(o.big, v); }
+    if (d < nd && k !== 'becak') { nd = d; near = o; }
+  }
+  if (near) { const s = ((near.x - ride.x) * Math.sin(ride.h) + (near.z - ride.z) * Math.cos(ride.h)) / Math.max(3, nd); audio.engine((1 - nd / 40) ** 2 * (.45 + Math.min(.55, near.v / 14)), (near.big ? 42 : 66) + near.v * (near.big ? 4.5 : 8), s); } else audio.engine(0, 50);
 }
 $('bAllWalk').onclick = () => { toggleAllWalk(); $('bAllWalk').blur(); };
 function toggleWalk() { if (ride) ride.toggleWalk(); }
@@ -221,7 +245,7 @@ function bubble(who, text, color) {
 function ringBell() {
   if (!ride || ride.falling || ringBell.t > uTime.value) return;
   ringBell.t = uTime.value + .9;
-  audio.bell(); bubble(ride, 'kring kring!', '#ffcf70'); room?.net.bell();
+  audio.bell(); bubble(ride, 'ting!', '#ffcf70'); room?.net.bell();
   if (!audio.on && !ringBell.told) { ringBell.told = true; toast('Suara masih mati. Nyalakan Suara' + (HP ? ' di menu' : ' (M)') + ' supaya belnya terdengar.', 3500); }
   if (people) people.bell(ride);
   rings.length = 0;
@@ -232,7 +256,7 @@ function stepBell(dt) {
   for (let i = rings.length - 1; i >= 0; i--) if ((rings[i].t -= dt) <= 0) {
     const { b } = rings.splice(i, 1)[0]; if (!buddies.includes(b)) continue;
     audio.bell(2050 + b.zeal * 700, .75 / (1 + Math.hypot(b.ride.x - ride.x, b.ride.z - ride.z) * .12));
-    bubble(b.ride, 'kring!', '#bfe6ff');
+    bubble(b.ride, 'ting!', '#bfe6ff');
   }
   for (const [r, b] of bubbles) {
     b.t -= dt; b.s.position.set(r.x, 2.32 + r.y + (1.5 - b.t) * .06, r.z); b.s.material.opacity = Math.min(1, b.t * 3); b.s.visible = !(r === ride && CAMS[camMode].fp);
@@ -250,7 +274,7 @@ function respawn() {
   const sp = map.spawn, lane = sp.lane ?? 2.2; // lajur kiri
   Object.assign(ride, { x: sp.x - Math.sin(sp.h) * lane, z: sp.z - Math.cos(sp.h) * lane, h: sp.h, v: 0, steer: 0, leanA: 0, walk: false, off: false }); ride.land();
   trail.reset(ride.x, ride.z, ride.h);
-  placeBuddies();
+  cars?.sweep(ride.x, ride.z, 12); placeBuddies();
 }
 
 // HP: bagian kecil (baut, kabel, rantai, reflektor) tidak ikut pass bayangan
@@ -305,15 +329,15 @@ let room = null;
 function goTo(x, z, h, n = 1) {                                    // pindah ke belakang orang lain, bergeser ke kanan bila genap
   const c = Math.cos(h), s = -Math.sin(h); let px = x, pz = z;
   for (const [back, lat] of [[1.5 + 2.2 * n, n % 2 ? .1 : 1.2], [2.5, 0], [-3, 0], [1.2, 0]]) { px = x - c * back - s * lat; pz = z - s * back + c * lat; if (world.route.free(px, pz)) break; }
-  Object.assign(ride, { x: px, z: pz, h, v: 0, steer: 0, leanA: 0, walk: false, off: false }); ride.land(); ride.inv = 2; trail.reset(px, pz, h); placeBuddies(); camInit = false;
+  Object.assign(ride, { x: px, z: pz, h, v: 0, steer: 0, leanA: 0, walk: false, off: false }); ride.land(); ride.inv = 2; trail.reset(px, pz, h); cars.sweep(px, pz, 12); placeBuddies(); camInit = false;
 }
 function setupRoom() {
   room = new Room({
     scene, riders, hp: HP, toast, goTo, buddies: () => buddies, riderIndex: () => +$('rider').value || 0, riderName: () => riders[$('rider').value]?.name || 'Pemain',
     bots: () => buddies.map(b => ({ n: b.name, r: riders.findIndex(r => r.name === b.name) })),
     make: (id, person, bot) => { const r = new Remote(id, person, cloneBikeAssets(pristine, liteBike.manifest), liteRider, scene); slimShadows(r.bike.root); if (!bot) { scene.remove(r.label); r.label.material.map.dispose(); r.label.material.dispose(); r.label = nameLabel(person.name, '#8fe3ff'); r.label.visible = false; scene.add(r.label); } return r; },
-    regroup: () => { buildGroup(); setMyName(); }, clock: v => world.signals.userData.sync(v),
-    ring: r => { const d = Math.hypot(r.ride.x - ride.x, r.ride.z - ride.z); if (d < 60) audio.bell(2300, .9 / (1 + d * .12)); bubble(r.ride, 'kring kring!', '#8fe3ff'); },
+    regroup: () => { buildGroup(); setMyName(); }, clock: v => world.signals.userData.sync(v), cars,
+    ring: r => { const d = Math.hypot(r.ride.x - ride.x, r.ride.z - ride.z); if (d < 60) audio.bell(2300, .9 / (1 + d * .12)); bubble(r.ride, 'ting!', '#8fe3ff'); },
   });
   $('bRoom').onclick = () => { $('groupBox').classList.remove('open'); if ($('roomBox').classList.toggle('open') && HP) $('roomBox').scrollIntoView({ block: 'nearest' }); $('bRoom').blur(); };
   const code = cleanCode(new URLSearchParams(location.search).get('ruang')); if (code.length === 5) { room.want = code; $('roomBox').classList.add('open'); if (HP) document.body.classList.add('menu'); }
@@ -345,8 +369,9 @@ async function start() {
   const rAssets = riderAssets = MOBILE ? liteRider : await loadRiderAssets(RIDER_GLB, RIDER_MANIFEST);
   rider = new Rider(rAssets, riders[sel.value]?.rider);
   rider.attach(bike);
-  people = new People(await People.load(PEOPLE_GLB, rAssets.manifest.dims), map, world, MOBILE ? { count: 14, far: 60, lite: true } : { count: 34, far: 95 });
+  people = new People(await People.load(PEOPLE_GLB, (await fetch(PEOPLE_MANIFEST).then(r => r.json())).dims), map, world, MOBILE ? { count: 14, far: 60, lite: true } : { count: 34, far: 95 });
   scene.add(people.group);
+  cars = new Traffic(map, world, MOBILE ? { max: 13, far: 125, lite: true } : { max: 28, far: 185 }); trail.cars = cars; scene.add(cars.group);
   slimShadows(bike.root);
   sel.onchange = () => {
     const r = riders[sel.value];
@@ -356,7 +381,7 @@ async function start() {
     buildGroup(); setMyName(); room.hello();
     sel.blur();
   };
-  ride = new Ride(map.spawn, bike); setupRoom();
+  ride = new Ride(map.spawn, bike); setupRoom(); setCars(carMode);
   prog('Memanggil teman…', .98);
   buildGroup(); setMyName();
   respawn();
@@ -421,6 +446,7 @@ function drawMinimap() {
   const sc = .9;
   mctx.scale(sc, sc);
   mctx.drawImage(base, -(ride.x + R) * MS, -(ride.z + R) * MS);
+  mctx.fillStyle = '#f3efe6'; for (const o of cars.shown) { const w = (o.L > 3 ? 7 : 4) / sc; mctx.fillRect((o.x - ride.x) * MS - w / 2, (o.z - ride.z) * MS - w / 2, w, w); }
   mctx.fillStyle = '#7fd1ff'; mctx.strokeStyle = '#10161c'; mctx.lineWidth = 2 / sc;
   for (const b of buddies) { mctx.beginPath(); mctx.arc((b.ride.x - ride.x) * MS, (b.ride.z - ride.z) * MS, 5 / sc, 0, Math.PI * 2); mctx.fill(); mctx.stroke(); }
   for (const b of room.bikes) { mctx.fillStyle = b.bot ? '#7fd1ff' : '#ff8fc8'; mctx.beginPath(); mctx.arc((b.ride.x - ride.x) * MS, (b.ride.z - ride.z) * MS, (b.bot ? 5 : 7) / sc, 0, Math.PI * 2); mctx.fill(); mctx.stroke(); }
@@ -474,6 +500,7 @@ function step(dt) {
   if ((routeT -= dt) <= 0) { routeT = .12; trail.route = world.route(ride.x, ride.z, ride.h); trail.free = world.route.free; }
   group.step(dt, ride, trail, world.colliders, map.area.r, camera.position);
   room.step(dt, uTime.value, ride, world.signals.userData.time());
+  stepCars(dt);
   const all = [...buddies, ...room.bikes];                            // teman otomatis dan pemain lain
   bike.animate(dt, { wheelW: out.wheelW, frontW: out.frontW, crankW: out.crankW, steer: ride.steer * 1.4 });
   rider.update(dt, { v: ride.v, pedalling: ride.pedalling || inp.backpedal, walk: ride.walk || !!(ride.fall && ride.fall.t > .5), stand: ride.stand, dip: ride.dip, tilt: ride.wp, fall: ride.fall, rush: ride.rush, sway: ride.sway });
@@ -488,11 +515,10 @@ function step(dt) {
   // kamera
   const C = CAMS[camMode], L = look[camMode];
   const fx = Math.cos(ride.h), fz = -Math.sin(ride.h);
-  for (const k of ['Rider_Head', 'Rider_Hair', 'Rider_Helmet', 'Rider_Glasses', 'Rider_Neck']) if (rider.p[k]) rider.p[k].visible = !C.fp && (k !== 'Rider_Helmet' || rider.cfg.helmet) && (k !== 'Rider_Glasses' || rider.cfg.glasses);
+  if (rider.fp !== !!C.fp) rider.show(!!C.fp);
   if (C.fp) {
     const up = new THREE.Vector3(0, 1, 0).applyAxisAngle(new THREE.Vector3(fx, 0, fz), ride.leanA);
-    rider.p.Rider_Head.getWorldPosition(camPos);
-    camPos.addScaledVector(up, .13 * rider.s).add(new THREE.Vector3(fx * .09, 0, fz * .09));
+    rider.eyePoint(camPos).add(new THREE.Vector3(fx * .03, 0, fz * .03));
     const ah = ride.h + L.yaw, pe = Math.max(-1.1, Math.min(.9, -.09 + L.pitch));
     camLook.set(camPos.x + Math.cos(ah) * Math.cos(pe) * 8, camPos.y + Math.sin(pe) * 8, camPos.z - Math.sin(ah) * Math.cos(pe) * 8);
     camera.position.copy(camPos); camera.up.copy(up); camera.lookAt(camLook);
@@ -519,7 +545,8 @@ function step(dt) {
   meLabel.visible = !C.fp; meLabel.position.set(ride.x, 2.05 * rider.s + ride.y - (ride.fall ? ride.fall.f * 1.1 : 0), ride.z);
   camera.updateMatrixWorld();
   world.signals.userData.step(dt, ride.x, ride.z);
-  { const bikes = [ride, ...buddies.map(b => b.ride)]; for (const b of buddies) people.brake(b.ride, dt); people.step(dt, ride.x, ride.z, camera.position, camera.getWorldDirection(tmp), bikes); }
+  { const bikes = [ride, ...buddies.map(b => b.ride)]; for (const b of buddies) people.brake(b.ride, dt); people.step(dt, ride.x, ride.z, camera.position, camera.getWorldDirection(tmp), bikes, cars.shown); }
+  cars.draw(camera.position, uTime.value, ride);
   sky.position.copy(camera.position);
   world.update(ride.x, ride.z, camera.position);
   // bayangan digeser ke depan (yang terlihat) dan dikunci ke petak supaya tepinya tidak berkedip
@@ -556,4 +583,4 @@ function resize() {
   renderer.setSize(w, h, false); if (post) post.setSize(w * dpr, h * dpr); camera.aspect = w / h; camera.updateProjectionMatrix();
 }
 addEventListener('resize', resize); resize();
-window.__game = { get room() { return room; }, goTo, adapt, perf, get people() { return people; }, style, audio, ringBell, bubbles, post, trail, group, get world() { return world; }, MOBILE, get dpr() { return dpr; }, get buddies() { return buddies; }, get meLabel() { return meLabel; }, get rider() { return rider; }, get map() { return map; }, get ride() { return ride; }, get bike() { return bike; }, step, keys, touch, camera, renderer, scene };
+window.__game = { get cars() { return cars; }, get room() { return room; }, goTo, adapt, perf, get people() { return people; }, style, audio, ringBell, bubbles, post, trail, group, get world() { return world; }, MOBILE, get dpr() { return dpr; }, get buddies() { return buddies; }, get meLabel() { return meLabel; }, get rider() { return rider; }, get map() { return map; }, get ride() { return ride; }, get bike() { return bike; }, step, keys, touch, camera, renderer, scene };
