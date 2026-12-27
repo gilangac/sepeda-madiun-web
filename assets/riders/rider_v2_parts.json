@@ -512,6 +512,14 @@
   "Lens": {
    "triangles": 704,
    "material": "MAT_R_Lens"
+  },
+  "Tee_boxy": {
+   "triangles": 10328,
+   "material": "MAT_R_Top"
+  },
+  "Necklace": {
+   "triangles": 1008,
+   "material": "MAT_R_Chain"
   }
  }
 }

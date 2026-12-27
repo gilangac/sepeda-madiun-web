@@ -66,6 +66,7 @@ export class Net {
       else if (m.t === 'list' && Array.isArray(m.l)) { this.list = m.l.slice(0, 20); this.cb.list(this.list); }
       else if (m.t === 'w' && m.p) { if (Number.isFinite(m.c)) this.cb.clock(m.c); for (const k in m.p) if (k !== this.id && Array.isArray(m.p[k]) && okState(m.p[k][1])) this.cb.world(k, +m.p[k][0] || 0, m.p[k][1]); if (Array.isArray(m.v)) this.cb.cars?.(+m.vT || 0, m.v); }
       else if (m.t === 'bell' && m.id !== this.id) this.cb.bell(m.id);
+      else if (m.t === 'race') this.cb.race?.(m.m, null);
     };
     let missAt = 0;
     p.on('error', e => { if (pick) return; if (e.type === 'peer-unavailable') { rtc = 'kosong'; missAt = performance.now(); } else rtc = 'mati'; });
@@ -155,6 +156,7 @@ export class Net {
         const u = id && this.conns.get(id); if (!u) return; u.heard = performance.now();
         if (m.t === 's' && okState(m.s)) { this.latest[id] = [+m.T || 0, m.s]; this.cb.world(id, +m.T || 0, m.s); }
         else if (m.t === 'bell' && !(u.bell > performance.now())) { u.bell = performance.now() + 700; this.cb.bell(id); this.cast({ t: 'bell', id }, id); }
+        else if (m.t === 'race') this.cb.race?.(m.m, id);
       });
       c.on('close', () => { if (g === this.gen) this.drop(id); });
   }
@@ -176,6 +178,9 @@ export class Net {
 
   // nama atau sepeda berubah; bots = teman otomatis milik tuan ruang
   hello(me, bots) { this.me = me; if (bots) this.bots = bots; if (!this.on) return; if (this.host) this.roster(); else if (this.up?.open) this.up.send({ t: 'hi', ...me }); }
+
+  // pesan balapan: tuan ruang ke semua orang, tamu ke tuan ruang
+  race(m) { if (!this.on) return; if (this.host) this.cast({ t: 'race', m }); else if (this.up?.open) this.up.send({ t: 'race', m }); }
 
   send(get, force) {
     const now = performance.now(); if (!this.on || (!force && now - this.sent < (this.via === 'relay' ? RATE_R : RATE))) return; this.sent = now; this.get = get;

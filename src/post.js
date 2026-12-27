@@ -8,7 +8,10 @@ const VS = 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,
 const DEPTH = `uniform sampler2D tD; uniform mat4 uPI; uniform mat4 uPM;
 vec3 vpos(vec2 uv,float d){ vec4 p=uPI*vec4(vec3(uv,d)*2.-1.,1.); return p.xyz/p.w; }
 // posisi dihitung dari tengah texel kedalaman; tanpa ini AO setengah resolusi jatuh di batas texel dan muncul garis di jalan
-vec3 vposAt(vec2 uv){ vec2 s=vec2(textureSize(tD,0)); uv=(clamp(floor(uv*s-.25),vec2(0.),s-1.)+.5)/s; return vpos(uv,texture2D(tD,uv).r); }
+// kamera simetris: posisi = arah piksel x kedalaman, sama persis dengan mengalikan matriks penuh tapi jauh lebih ringan
+float zOf(float d){ return -1./(uPI[2][3]*(d*2.-1.)+uPI[3][3]); }
+vec3 vposAt(vec2 uv){ vec2 s=vec2(textureSize(tD,0)); ivec2 i=ivec2(clamp(floor(uv*s-.25),vec2(0.),s-1.)); float z=zOf(texelFetch(tD,i,0).r); uv=(vec2(i)+.5)/s*2.-1.; return vec3(uv*vec2(uPI[0][0],uPI[1][1])*-z,z); }
+float zAt(vec2 uv){ vec2 s=vec2(textureSize(tD,0)); return zOf(texelFetch(tD,ivec2(clamp(floor(uv*s-.25),vec2(0.),s-1.)),0).r); }
 float ign(vec2 p){ return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715)))); }`;
 
 export class Post {
@@ -35,7 +38,7 @@ export class Post {
     this.mAO = M(`varying vec2 vUv; ${DEPTH}
       void main(){
         float d=texture2D(tD,vUv).r; if(d>=.99999){ gl_FragColor=vec4(1.); return; }
-        vec3 P=vposAt(vUv); vec2 e=1./vec2(textureSize(tD,0));
+        vec3 P=vposAt(vUv); if(P.z<-72.){ gl_FragColor=vec4(1.); return; } vec2 e=1./vec2(textureSize(tD,0));
         vec3 r=vposAt(vUv+vec2(e.x,0.)),l=vposAt(vUv-vec2(e.x,0.)),t=vposAt(vUv+vec2(0.,e.y)),b=vposAt(vUv-vec2(0.,e.y));
         vec3 dx=abs(r.z-P.z)<abs(l.z-P.z)?r-P:P-l, dy=abs(t.z-P.z)<abs(b.z-P.z)?t-P:P-b;
         vec3 N=normalize(cross(dx,dy)); float R=.85, a0=ign(gl_FragCoord.xy)*6.2832, o=0.;
@@ -67,7 +70,7 @@ export class Post {
         v=(v*(v+.0245786)-.000090537)/(v*(.983729*v+.4329510)+.238081);
         return clamp(mat3(1.60475,-.10208,-.00327,-.53108,1.10813,-.07276,-.07367,-.00605,1.07602)*v,0.,1.); }
       float aoAt(vec2 uv,float z){ vec2 e=2./uRes; float s=0.,w=0.;
-        for(int y=-1;y<=1;y++) for(int x=-1;x<=1;x++){ vec2 q=uv+vec2(x,y)*e*1.2; float k=exp(-abs(vposAt(q).z-z)*4./max(1.,-z*.12)); s+=texture2D(tAO,q).r*k; w+=k; }
+        for(int y=-1;y<=1;y++) for(int x=-1;x<=1;x++){ vec2 q=uv+vec2(x,y)*e*1.2; float k=exp(-abs(zAt(q)-z)*4./max(1.,-z*.12)); s+=texture2D(tAO,q).r*k; w+=k; }
         return s/max(w,1e-3); }
       vec3 shade(vec2 uv){
         vec4 c=texture2D(tC,uv); float d=texture2D(tD,uv).r; vec3 col=c.rgb;
@@ -79,13 +82,13 @@ export class Post {
           float j=ign(gl_FragCoord.xy);
           vec2 rp=(vec2(vnoise(w.xz*7.+uT*.5),vnoise(w.xz*7.+31.-uT*.4))-.5)*mix(.09,.012,pud);
           vec3 N=normalize(uUp+(vec4(rp.x,0.,rp.y,0.)*uCW).xyz), R=reflect(V,N);
-          float t=.10+dist*.012, st=t, pt=0.; vec3 hit=vec3(0.); float ok=0.;
+          vec4 h0=uPM*vec4(P,1.), hR=uPM*vec4(R,0.); float t=.10+dist*.012, st=t, pt=0.; vec3 hit=vec3(0.); float ok=0.;
           for(int i=0;i<26;i++){
-            float tt=t+st*j*.8; vec3 q=P+R*tt; vec4 h=uPM*vec4(q,1.); if(h.w<.05) break; vec2 u=h.xy/h.w*.5+.5;
+            float tt=t+st*j*.8; float qz=P.z+R.z*tt; vec4 h=h0+hR*tt; if(h.w<.05) break; vec2 u=h.xy/h.w*.5+.5;
             if(u.x<0.||u.x>1.||u.y>1.||u.y<0.) break;
-            float sz=vposAt(u).z, df=sz-q.z;
+            float sz=zAt(u), df=sz-qz;
             if(df>0.&&df<st*1.6+.25){
-              float a=pt,b=tt; for(int k=0;k<5;k++){ float m=(a+b)*.5; vec3 qq=P+R*m; vec4 hh=uPM*vec4(qq,1.); vec2 uu=hh.xy/hh.w*.5+.5; if(vposAt(uu).z>qq.z) b=m; else a=m; u=uu; }
+              float a=pt,b=tt; for(int k=0;k<5;k++){ float m=(a+b)*.5; vec4 hh=h0+hR*m; vec2 uu=hh.xy/hh.w*.5+.5; if(zAt(uu)>P.z+R.z*m) b=m; else a=m; u=uu; }
               vec2 ed=smoothstep(vec2(0.),vec2(.07),u)*smoothstep(vec2(0.),vec2(.07),1.-u);
               ok=ed.x*ed.y; hit=mix(texture2D(tQ,u).rgb,texture2D(tC,u).rgb,pud); break; }
             pt=tt; st*=1.21; t+=st; }
@@ -118,7 +121,7 @@ export class Post {
     if (this.w === w && this.h === h) return;
     this.w = w; this.h = h; this.main.setSize(w, h); this.U.uRes.value.set(w, h);
     const d = n => [Math.max(2, Math.ceil(w / n)), Math.max(2, Math.ceil(h / n))];
-    this.ao.setSize(...d(2)); this.ray.setSize(...d(4));
+    this.ao.setSize(...d(2)); this.ray.setSize(...d(4)); this.rayOn = true;
     this.mips.forEach((t, i) => t.setSize(...d(2 << i))); this.ups.forEach((t, i) => t.setSize(...d(2 << i)));
   }
 
@@ -139,7 +142,8 @@ export class Post {
     let src = this.main;
     this.mips.forEach((t, i) => { this.src.value = src.texture; this.sz.value.set(src.width, src.height); this.first.value = i ? 0 : 1; this.pass(this.mDown, t); src = t; });
     for (let i = 4; i >= 0; i--) { this.src.value = src.texture; this.sz.value.set(src.width, src.height); this.prev.value = this.mips[i].texture; this.pass(this.mUp, this.ups[i]); src = this.ups[i]; }
-    this.pass(this.mRay, this.ray);
+    // matahari di belakang kamera: berkasnya hitam, cukup digambar sekali
+    const lit = U.uSun.value.z > 0; if (lit || this.rayOn !== false) this.pass(this.mRay, this.ray); this.rayOn = lit;
     this.pass(this.mFin, null);
     r.shadowMap.autoUpdate = auto;
   }

@@ -141,6 +141,7 @@ export class People {
 
   // boleh menyeberang: lampu merah dengan sisa waktu cukup, atau (tanpa lampu) tidak ada sepeda yang mendekat
   mayCross(z, sp, bikes) {
+    if (this.hold) return false;                                     // balapan: jalan ditutup
     if (z.sig) { const s = phaseAt(z.sig, this.world.signals.userData.time()); if (s.c !== 'r' || s.left < z.len / sp + .5) return false; }
     return !bikes.some(b => { const s = (b.x - z.x) * z.ux + (b.z - z.z) * z.uz, v = (Math.cos(b.h) * z.ux - Math.sin(b.h) * z.uz) * b.v; return Math.abs(b.v) > .6 && Math.abs(s) < 3 + Math.abs(b.v) * 3 && s * v < 0 && Math.hypot(b.x - z.x, b.z - z.z) < 26; });
   }

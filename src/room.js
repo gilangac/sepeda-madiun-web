@@ -43,6 +43,7 @@ export class Room {
       status: s => { this.msg = s; this.draw(); }, list: l => this.setList(l), clock: c => g.clock(c), cars: (T, a) => g.cars.take(T, a),
       world: (id, T, s) => { const r = this.remotes.get(id); if (r) { r.push(T, s); if (this.greet && !r.bot && id === 'p0') { this.greet = false; g.goTo(s[0], s[1], s[2], Math.max(1, +this.net.id.slice(1) || 1)); } } },
       bell: id => { const r = this.remotes.get(id); if (r && r.ready) g.ring(r); },
+      race: (m, id) => g.race.hear(m, id),
       lost: () => { this.clear(); this.state = 'sambung'; this.msg = 'Sambungan putus, menyambung lagi…'; g.toast(this.msg); this.changed(); },
       back: () => { this.state = 'dalam'; this.changed(); g.toast(this.net.host ? 'Tersambung lagi. Kamu sekarang tuan ruang.' : 'Tersambung lagi.'); },
       gone: e => { this.state = 'luar'; this.msg = 'Keluar dari ruang: ' + e; g.toast(this.msg); this.changed(); },
@@ -67,7 +68,7 @@ export class Room {
     } catch (e) { this.state = 'luar'; this.msg = 'Gagal: ' + e.message + '. Coba lagi.'; this.changed(); }
   }
   leave() { this.net.close(); this.clear(); this.state = 'luar'; this.msg = ''; this.changed(); }
-  changed() { this.setList(this.net.list); this.g.regroup(); this.hello(); this.draw(); }
+  changed() { this.g.race.stop(); this.setList(this.net.list); this.g.regroup(); this.hello(); this.draw(); }
   clear() { for (const r of this.remotes.values()) r.dispose(this.g.scene); this.remotes.clear(); }
 
   setList(l) {

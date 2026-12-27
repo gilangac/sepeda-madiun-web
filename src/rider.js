@@ -13,10 +13,11 @@ const GROUND = .004;      // telapak di atas aspal (ruang model)
 
 export const RIDER_DEFAULT = {
   height: 1.70, skin: '#b98a6a', hair: '#1d1915',
-  top: 'tee', shirt: '#e9e7e0', print: null, print_color: '#1b1c1f',      // top: tee, long (lengan panjang), polo; print: star, sun, text, stripes
+  top: 'tee', shirt: '#e9e7e0', print: null, print_color: '#1b1c1f',      // top: tee, boxy (lebar, lengan sampai siku), long (lengan panjang), polo; print: star, sun, text, stripes, sunopen
+  necklace: false,        // kalung bandul bulu, pas di atas kaos boxy
   inner: null,            // warna dalaman lengan panjang di balik kaos pendek; null = tanpa dalaman
   shorts: '#1b1c1f', pants: 'cargo', patch: false,                         // pants: cargo atau short
-  socks: '#f0f0ee', sock_stripe: '#1b1c1f', shoes: '#2a2b2e', shoe_accent: null, sole: '#e8e6df', laces: '#e8e6df', laces2: null,
+  socks: '#f0f0ee', sock_stripe: '#1b1c1f', shoes: '#2a2b2e', shoe_accent: null, shoe_stripes: false, sole: '#e8e6df', laces: '#e8e6df', laces2: null,
   hair_style: 'curtain',  // curtain, messy, short
   helmet: true, helmet_color: '#f0f0f0', helmet_accent: '#1b1c1f',
   glasses: false, glasses_frame: '#151618', lens: '#202a30', lens2: null,
@@ -93,7 +94,7 @@ export class Rider {
   // bagian yang tampak; fp = kamera mata, kepala disembunyikan supaya tidak menutupi pandangan
   show(fp = this.fp) {
     const c = this.cfg, m = this.m; this.fp = fp;
-    m.Tee_long.visible = c.top === 'long'; m.Tee_short.visible = c.top !== 'long'; m.Collar.visible = c.top === 'polo'; m.Inner.visible = !!c.inner && c.top !== 'long';
+    m.Tee_long.visible = c.top === 'long'; m.Tee_boxy.visible = c.top === 'boxy'; m.Tee_short.visible = c.top !== 'long' && c.top !== 'boxy'; m.Necklace.visible = !!c.necklace; m.Collar.visible = c.top === 'polo'; m.Inner.visible = !!c.inner && c.top !== 'long';
     for (const k of ['cargo', 'short']) m['Pants_' + k].visible = c.pants === k || (k === 'cargo' && !m['Pants_' + c.pants]);
     for (const k of ['Head', 'Eyes', 'Brows']) m[k].visible = !fp;
     for (const k of ['curtain', 'messy']) m['Hair_' + k].visible = !fp && c.hair_style === k;

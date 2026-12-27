@@ -62,6 +62,32 @@
   #roomBox input{flex:1;min-width:0;width:100%;font:inherit;font-size:16px;color:var(--fg);background:rgba(255,255,255,.08);border:1px solid var(--line);border-radius:9px;padding:8px 10px;-webkit-user-select:text;user-select:text}
   #inCode{letter-spacing:.12em;text-transform:uppercase}
 
+  #race{position:fixed;left:50%;top:14px;transform:translateX(-50%);padding:8px 16px;display:none;grid-template-columns:auto auto;gap:0 14px;align-items:center;font-variant-numeric:tabular-nums;white-space:nowrap}
+  body.race #race{display:grid}
+  body.race #toast{top:112px}
+  body.lost #combo{opacity:0}
+  #rPos{font-size:38px;font-weight:750;line-height:1;color:var(--acc)}
+  #rTime{font-size:20px;font-weight:650;line-height:1.2}
+  #rLap,#rGap{font-size:12px;color:var(--mut)}
+  #rGap{grid-column:1/-1;text-align:center;min-height:17px}
+  #race #rGap.turn{color:var(--acc);font-weight:650}
+  #raceHint{position:fixed;left:50%;top:128px;transform:translateX(-50%);background:#a3271f;border-color:#e0695f;font-weight:650;z-index:3;white-space:nowrap}
+  #count{position:fixed;left:50%;top:34%;transform:translate(-50%,-50%);font-size:clamp(64px,15vmin,150px);font-weight:800;line-height:1;pointer-events:none;text-shadow:0 4px 24px rgba(0,0,0,.55);white-space:nowrap}
+  #count.pop{animation:pop .28s ease-out}
+  @keyframes pop{from{transform:translate(-50%,-50%) scale(1.5);opacity:0}}
+  @media (prefers-reduced-motion:reduce){#count.pop{animation:none}}
+  #raceBox{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(360px,calc(100vw - 28px));max-height:calc(100dvh - 28px);overflow-y:auto;padding:16px;display:none;flex-direction:column;gap:9px;background:rgba(14,17,22,.9);z-index:6}
+  #raceBox.open{display:flex}
+  #raceBox .gt{font-size:18px;font-weight:700}
+  #raceBox .mut{color:var(--mut);font-size:12px}
+  #raceBox .seg,#raceBox .row{display:flex;gap:8px}
+  #raceBox button{flex:1;min-height:40px}
+  #raceBox ol{list-style:none;margin:2px 0;padding:0}
+  #raceBox li{display:flex;gap:10px;padding:5px 8px;border-radius:8px;font-variant-numeric:tabular-nums}
+  #raceBox li.me{background:rgba(255,207,112,.16);color:var(--acc)}
+  #raceBox .no{width:18px;text-align:right;font-weight:700}
+  #raceBox .who{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
   /* ---------- HP: tengah layar kosong, tombol kecil tembus pandang di sudut bawah, sisanya di menu ---------- */
   @media (pointer:coarse){
     :root{--l:max(14px,env(safe-area-inset-left));--r:max(14px,env(safe-area-inset-right));--t:max(12px,env(safe-area-inset-top));--b:max(16px,env(safe-area-inset-bottom))}
@@ -87,6 +113,15 @@
     #touch [data-t=hop]{right:calc(var(--r) + 74px);bottom:calc(var(--b) + 70px);width:50px;height:50px}
     #touch [data-t=wheelie]{right:calc(var(--r) + 6px);bottom:calc(var(--b) + 88px);width:50px;height:50px}
     #touch [data-t=bell]{left:calc(var(--l) + 4px);bottom:calc(var(--b) + 70px);width:50px;height:50px}
+    #stick{display:none;pointer-events:auto;touch-action:none;position:fixed;left:var(--l);bottom:var(--b);width:158px;height:64px;border-radius:32px;align-items:center;justify-content:space-between;padding:0 8px;background:rgba(14,17,22,.26);border:1px solid rgba(255,255,255,.28)}
+    #stick::before{content:"";position:absolute;inset:-6px -14px -14px}
+    #stick svg{opacity:.75}
+    #knob{position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px;border-radius:50%;background:rgba(255,255,255,.34);border:1.5px solid rgba(255,255,255,.75);pointer-events:none}
+    #stick.on #knob{background:rgba(255,255,255,.6)}
+    #stick:not(.on) #knob{transition:transform .12s ease-out}
+    body.analog #stick{display:flex}
+    body.analog #touch [data-t=left],body.analog #touch [data-t=right]{display:none}
+    body.analog #touch [data-t=bell]{bottom:calc(var(--b) + 78px)}
     #touch .foot{display:none!important}
     body.walk #touch [data-t=wheelie],body.walk #touch [data-t=hop]{display:none}
     body.walk #touch .foot{display:grid!important;right:calc(var(--r) + 12px);bottom:calc(var(--b) + 88px);width:50px;height:50px}
@@ -103,7 +138,14 @@
     #toast{top:calc(var(--t) + 84px);max-width:min(80vw,340px);font-size:12px;padding:8px 12px}
     #combo{top:calc(var(--t) + 4px)}#comboA{font-size:20px}#comboB{font-size:13px}
   }
-  @media (pointer:coarse) and (max-width:480px){#combo{top:calc(var(--t) + 92px)}}
+  @media (pointer:coarse){
+    #race{top:var(--t);background:none;border:0;padding:0;text-shadow:0 1px 4px rgba(0,0,0,.7);gap:0 10px;pointer-events:none}
+    #rPos{font-size:30px}#rTime{font-size:16px}#rLap,#rGap{font-size:11px;color:var(--fg)}
+    body.race #combo{top:calc(var(--t) + 62px)}body.race #toast{top:calc(var(--t) + 104px)}body.race #style{display:none}
+    #raceHint{top:calc(var(--t) + 64px);min-height:40px}
+  }
+  @media (pointer:coarse) and (max-width:480px){#combo{top:calc(var(--t) + 92px)}#race{top:calc(var(--t) + 84px)}body.race #combo{top:calc(var(--t) + 150px)}#raceHint{top:calc(var(--t) + 146px)}body.race #toast{top:calc(var(--t) + 192px)}}
+  @media (pointer:coarse) and (orientation:landscape) and (max-height:480px){#raceBox.open{display:grid;grid-template-columns:auto 1fr;align-items:center;width:min(480px,calc(100vw - 28px));padding:12px 14px}#raceBox>:not(.lb,.seg){grid-column:1/-1}#bl{width:min(440px,calc(100vw - 28px));grid-template-columns:repeat(3,1fr)}body #bRoom{grid-column:span 2}}
 </style>
 </head>
 <body>
@@ -118,21 +160,28 @@
   <div id="gearRow"><button id="gDown" aria-label="Turun gigi">−</button><button id="gUp" aria-label="Naik gigi">+</button></div>
 </div>
 <div id="help" class="card">
-  <b>W/↑</b> kayuh, ketuk cepat berulang untuk kayuh berdiri dan ngebut · <b>Shift</b> sprint · <b>A D/← →</b> belok · <b>S/↓</b> rem, tahan saat berhenti untuk mundur · <b>Spasi</b> lompat · <b>X</b> tahan untuk wheelie · <b>T</b> turun / naik sepeda (lalu <b>W S</b> menuntun) · <b>G</b> semua turun / naik · <b>K</b> bel · <b>B</b> kayuh mundur · <b>Q E</b> gigi · <b>C</b> kamera (belakang, dekat, jauh, samping, mata) · <b>geser layar</b> putar kamera · <b>roda</b> zoom · <b>klik 2×</b> kamera awal · <b>M</b> suara · <b>R</b> ke titik kumpul · <b>F</b> layar penuh · <b>H</b> sembunyikan
+  <b>W/↑</b> kayuh, ketuk cepat berulang untuk kayuh berdiri dan ngebut · <b>Shift</b> sprint · <b>A D/← →</b> belok · <b>S/↓</b> rem, tahan saat berhenti untuk mundur · <b>Spasi</b> lompat · <b>X</b> tahan untuk wheelie · <b>T</b> turun / naik sepeda (lalu <b>W S</b> menuntun) · <b>G</b> semua turun / naik · <b>K</b> bel · <b>L</b> balapan · <b>B</b> kayuh mundur · <b>Q E</b> gigi · <b>C</b> kamera (belakang, dekat, jauh, samping, mata) · <b>geser layar</b> putar kamera · <b>roda</b> zoom · <b>klik 2×</b> kamera awal · <b>M</b> suara · <b>R</b> ke titik kumpul · <b>F</b> layar penuh · <b>H</b> sembunyikan
 </div>
 <div id="bl" class="card">
   <button id="bRoom">Main bareng</button>
+  <button id="bRace">Balapan</button>
   <label for="rider">Sepeda</label><select id="rider"></select>
   <button id="bCam">Kamera: Belakang</button>
   <button id="bSound">Suara: mati</button>
   <button id="bGroup">Rombongan</button>
   <button id="bCar">Kendaraan: ramai</button>
+  <button id="bEco">Hemat daya: mati</button>
   <button id="bGear" style="display:none">Gigi: otomatis</button>
+  <button id="bSteer" style="display:none">Belok: analog</button>
   <button id="bWalk" style="display:none">Turun sepeda</button>
   <button id="bAllWalk">Semua turun</button>
   <button id="bMeet" style="display:none">Ke titik kumpul</button>
   <button id="bFull">Layar penuh</button>
 </div>
+<div id="race" class="card"><div id="rPos"></div><div><div id="rTime"></div><div id="rLap"></div></div><div id="rGap"></div></div>
+<button id="raceHint" style="display:none"></button>
+<div id="count" aria-live="assertive"></div>
+<div id="raceBox" class="card"></div>
 <div id="groupBox" class="card"></div>
 <div id="roomBox" class="card"></div>
 <canvas id="mini" width="380" height="380"></canvas>
@@ -140,6 +189,7 @@
 <div id="toast" class="card"></div>
 <button id="bMenu" aria-label="Menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14M5 16h14"/></svg></button>
 <div id="touch">
+  <div id="stick" role="slider" aria-label="Belok, geser ke kiri atau kanan" aria-valuemin="-1" aria-valuemax="1" aria-valuenow="0"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg><div id="knob"></div><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></div>
   <button data-t="left" aria-label="Belok kiri"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
   <button data-t="right" aria-label="Belok kanan"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
   <button data-t="bell" aria-label="Bel"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16v-5a6 6 0 0 1 12 0v5l1.5 2h-15zM10.5 21h3"/></svg></button>
@@ -153,8 +203,8 @@
 
 <script type="importmap">
 { "imports": {
-  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
-  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+  "three": "./lib/three/three.module.min.js",
+  "three/addons/": "./lib/three/addons/"
 } }
 </script>
 <script type="module" src="src/main.js"></script>

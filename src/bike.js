@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { loadGLTF } from './gltf.js';
+import { mergeParts } from './hemat.js';
 
 const TAU = Math.PI * 2;
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -22,7 +23,7 @@ function rbHook(sh) {
   }`);
 }
 
-function plateGeo(p, h, th) {
+function plateGeo(p, h, th, seg) {
   const r = h / 2, w = h * .36, s = new THREE.Shape();
   s.moveTo(0, -r);
   s.absarc(p, 0, r, -Math.PI / 2, Math.PI / 2, false);
@@ -30,7 +31,7 @@ function plateGeo(p, h, th) {
   s.absarc(0, 0, r, Math.PI / 2, Math.PI * 1.5, false);
   s.quadraticCurveTo(p / 2, -w, p, -r);
   s.lineTo(0, -r);
-  const g = new THREE.ExtrudeGeometry(s, { depth: th, bevelEnabled: false, curveSegments: 6 });
+  const g = new THREE.ExtrudeGeometry(s, { depth: th, bevelEnabled: false, curveSegments: seg });
   g.translate(0, 0, -th / 2);
   return g;
 }
@@ -42,7 +43,8 @@ export async function loadBikeAssets(glbUrl, manifestUrl, onProgress) {
 }
 
 export class Bike {
-  constructor({ gltf, manifest }, cfg) {
+  constructor({ gltf, manifest, simple = false }, cfg) {
+    this.simple = simple;                // sepeda teman: lengkung mata rantai lebih sederhana (di layar hanya 1-2 piksel)
     this.manifest = manifest;
     this.rig = manifest.rig;
     this.cfg = cfg;
@@ -126,6 +128,14 @@ export class Bike {
     const n = parseInt(sel.replace(/\D/g, ''), 10);
     this.ringN = this.rig.chainring_r[n] ? n : 56;
     this.key = '';
+    if (this.merged) this.merge(this.castMin);
+  }
+
+  // gabung bagian yang bergerak bersama (sekitar 100 mesh menjadi belasan); diulang tiap warna atau varian diganti
+  merge(castMin) {
+    this.merged?.free(); this.castMin = castMin;
+    const p = this.part, own = ['Crank_Right', 'Pedal_Right', 'Pedal_Left', 'Fork', 'RD_Knuckle', 'RD_Cage', 'Cassette', 'Jockey_Upper', 'Jockey_Lower'].map(k => p[k]).filter(Boolean);
+    this.merged = mergeParts(this.model, new Set([...own, ...this.spinRear, ...this.spinFront]), [this.spinRear, this.spinFront], castMin);
   }
 
   clampGear(g) { return Math.max(0, Math.min(this.rig.cassette.length - 1, g)); }
@@ -137,16 +147,16 @@ export class Bike {
   buildChain() {
     const g = new THREE.Group(), p = this.rig.pitch;
     const mat = new THREE.MeshStandardMaterial({ name: 'MAT_Chain', color: new THREE.Color(.42, .42, .44), metalness: 1, roughness: .3, envMapIntensity: 1.2 });
-    const rg = new THREE.CylinderGeometry(.0036, .0036, .0078, 10); rg.rotateX(Math.PI / 2);
-    this.pO = new THREE.InstancedMesh(plateGeo(p, .0082, .0009), mat, MAXL);
-    this.pI = new THREE.InstancedMesh(plateGeo(p, .0088, .0009), mat, MAXL);
+    const rg = new THREE.CylinderGeometry(.0036, .0036, .0078, this.simple ? 6 : 10); rg.rotateX(Math.PI / 2);
+    this.pO = new THREE.InstancedMesh(plateGeo(p, .0082, .0009, this.simple ? 2 : 6), mat, MAXL);
+    this.pI = new THREE.InstancedMesh(plateGeo(p, .0088, .0009, this.simple ? 2 : 6), mat, MAXL);
     this.ro = new THREE.InstancedMesh(rg, mat, MAXL);
     for (const m of [this.pO, this.pI, this.ro]) { m.castShadow = true; m.frustumCulled = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); g.add(m); }
     this.matMap.MAT_Chain = [mat]; this.orig.MAT_Chain = { c: mat.color.clone(), m: 1, r: .3 };
     const blk = (this.matMap.MAT_Black_Parts || [])[0], met = (this.matMap.MAT_Drivetrain_Metal || [])[0];
     this.links = [[.0135, .0042, blk], [.0095, .003, met]].map(([h, t, m]) => {
       const bg = new THREE.BoxGeometry(1, h, t); bg.translate(.5, 0, 0);
-      const ms = new THREE.Mesh(bg, m || new THREE.MeshStandardMaterial({ color: 0x111111 })); ms.castShadow = true; g.add(ms); return ms;
+      const ms = new THREE.Mesh(bg, m || new THREE.MeshStandardMaterial({ color: 0x111111 })); ms.castShadow = true; ms.userData.lepas = true; g.add(ms); return ms;
     });
     this.model.add(g);
     this.pins = Array.from({ length: MAXL + 1 }, () => new THREE.Vector3());

@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { Bike } from './bike.js';
 import { Rider } from './rider.js';
 import { Ride, WALK_MAX } from './physics.js';
+import { dropShadows } from './hemat.js';
 
 /* Rombongan: teman bersepeda mengikuti jejak pemain (bukan garis lurus), jadi ikut belok di jalan.
    Urutan hidup (lihat Group.act): siapa saja bisa menyalip satu atau beberapa orang termasuk pemain, memimpin di
@@ -22,7 +23,7 @@ export const MAX_BUDDIES = BEHIND.length;
 export function cloneBikeAssets(pristine, manifest) {
   const scene = pristine.clone(true);
   scene.traverse(n => { if (n.isMesh) n.material = Array.isArray(n.material) ? n.material.map(m => m.clone()) : n.material.clone(); });
-  return { gltf: { scene }, manifest };
+  return { gltf: { scene }, manifest, simple: true };
 }
 
 export class Trail {
@@ -107,6 +108,7 @@ export class Buddy {
   }
 
   dispose(scene) {
+    this.bike.merged?.free(); dropShadows(this.bike.root);
     scene.remove(this.bike.root); scene.remove(this.label);
     this.label.material.map.dispose(); this.label.material.dispose();
     this.bike.root.traverse(n => { if (n.isMesh) (Array.isArray(n.material) ? n.material : [n.material]).forEach(m => m.dispose()); });
@@ -202,7 +204,12 @@ export class Buddy {
     if (this.pedal && r.v > 2 && (vd - r.v > 1.1 || (lead.rush > .4 && vd > lead.v - .5 && Math.sin(t * .5 + this.phase * 3) > -.4))) this.rushT = .7; else this.rushT = Math.max(0, (this.rushT || 0) - dt);
     r.stepRush(dt, this.rushT > 0 && this.whT <= 0 && !r.walk && a > -1 ? .6 + .3 * Math.min(1, this.zeal) : 0);
 
-    // kemudi: kejar titik di depan dirinya sendiri sepanjang jejak (pure pursuit); posisinya ≈ back + e
+    this.roll(dt, alpha, Ld, colliders, radius);
+  }
+
+  // kemudi ke titik sejauh Ld di arah alpha (pure pursuit), maju, ganti gigi, engkol; dipakai juga saat balapan (race.js)
+  roll(dt, alpha, Ld, colliders, radius) {
+    const r = this.ride, b = this.bike;
     const cmd = r.v > .2 ? Math.max(-.5, Math.min(.5, Math.atan(2 * b.wheelbase * Math.sin(alpha) / Ld))) : r.steer * .9;
     r.steer += (cmd - r.steer) * Math.min(1, dt * 6);
     const yaw = r.v * Math.tan(r.steer) / b.wheelbase;

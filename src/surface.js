@@ -39,9 +39,9 @@ export function wetRoad(m, { puddle = 1, detail = 1, mask = true } = {}) {
     normal: `{
       vec2 w=vWP.xz; mat2 rt=mat2(.8,.6,-.6,.8); float e=.006; vec2 ex=vec2(e,0.), ez=vec2(0.,e);
       #define GR(q) (vnoise(rt*(q)*95.)*.6+vnoise((q)*171.)*.4)
-      float a=GR(w), bx=GR(w+ex)-a, bz=GR(w+ez)-a;
       float vd=length(vViewPosition), amp=mix(.30,.0,gPud)*exp(-vd*vd*.012);
-      vec3 wn=normalize(vec3(-bx*amp,1.,-bz*amp));
+      vec3 wn=vec3(0.,1.,0.);
+      if(amp>.002){ float a=GR(w), bx=GR(w+ex)-a, bz=GR(w+ez)-a; wn=normalize(vec3(-bx*amp,1.,-bz*amp)); }   // jauh atau tergenang: butirnya tidak terlihat
       normal=normalize((viewMatrix*vec4(wn,0.)).xyz);
     }`,
     end: mask ? 'gl_FragColor.a=1.-clamp(mix(gDamp*.34,1.,gPud),0.,1.)*.96;' : '',
