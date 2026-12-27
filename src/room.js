@@ -3,7 +3,7 @@ import { Net, cleanCode, cleanName } from './net.js';
 
 /* Main bareng: pemain lain (dan teman otomatis milik tuan ruang) ditampilkan dari keadaan yang dikirim lewat net.js. */
 
-const DELAY = 150;                       // ms; ditampilkan sedikit terlambat supaya gerakannya mulus
+const DELAY = 130;                       // ms; ditampilkan sedikit terlambat supaya gerakannya mulus, bertambah sendiri bila sambungan tersendat
 const r3 = v => Math.round(v * 1000) / 1000;
 // urutan: x z h v steer lean crankW y pitch wp gy rush wob stand tanda f a c hFall
 export function pack(o, pedal) {
@@ -14,15 +14,15 @@ export function pack(o, pedal) {
 const KEYS = ['x', 'z', 'h', 'v', 'steer', 'leanA', 'crankW', 'y', 'pitch', 'wp', 'gy', 'rush', 'wob', 'stand'];
 
 export class Remote extends Buddy {
-  constructor(id, person, bikeAssets, riderAssets, scene) { super(person, bikeAssets, riderAssets, scene); this.id = id; this.q = []; this.off = null; this.ride.inv = 1; this.live(false); }
+  constructor(id, person, bikeAssets, riderAssets, scene) { super(person, bikeAssets, riderAssets, scene); this.id = id; this.q = []; this.off = null; this.lag = DELAY; this.ride.inv = 1; this.live(false); }
   live(on) { this.ready = on; this.bike.root.visible = this.label.visible = on; }
   push(T, s) {
     const now = performance.now(), d = now - T, q = this.q, l = q[q.length - 1]; if (l && T <= l.T) return;
-    this.off = this.off === null || Math.abs(d - this.off) > 4000 ? d : Math.min(d, this.off + .4);       // selisih jam kedua perangkat + jeda tercepat
+    this.off = this.off === null || Math.abs(d - this.off) > 4000 ? d : Math.min(d, this.off + .4); if (l) { const need = Math.min(700, (T - l.T) + Math.max(0, d - this.off) + 40); this.lag = Math.max(DELAY, need > this.lag ? this.lag + (need - this.lag) * .35 : this.lag + (need - this.lag) * .02); }       // selisih jam kedua perangkat + jeda tercepat
     q.push({ T, s }); if (q.length > 30) q.shift(); this.seen = now;
   }
   follow(dt, t) {
-    const q = this.q, r = this.ride; if (!q.length) return; const T = performance.now() - this.off - DELAY;
+    const q = this.q, r = this.ride; if (!q.length) return; const T = performance.now() - this.off - this.lag;
     while (q.length > 2 && q[1].T <= T) q.shift();
     const a = q[0], b = q[1] || a, k = b.T > a.T ? Math.max(0, Math.min(1, (T - a.T) / (b.T - a.T))) : 1, far = Math.hypot(b.s[0] - a.s[0], b.s[1] - a.s[1]) > 12;
     KEYS.forEach((n, i) => { let d = b.s[i] - a.s[i]; if (n === 'h') d = Math.atan2(Math.sin(d), Math.cos(d)); r[n] = far ? b.s[i] : a.s[i] + d * k; });
@@ -129,6 +129,7 @@ export class Room {
       B.append(row);
     }
     if (this.players.length < 2) B.append(el('div', 'Menunggu teman masuk…', 'mut'));
+    if (this.net.via === 'relay') B.append(el('div', 'Lewat penerus: gerakan teman sedikit terlambat.', 'mut'));
     B.append(btn('Keluar ruang', () => this.leave()));
   }
 }
