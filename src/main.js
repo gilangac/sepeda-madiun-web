@@ -118,9 +118,9 @@ document.querySelectorAll('[data-t]').forEach(b => {
   S.addEventListener('pointermove', e => { if (e.pointerId === id) move(e); });
   for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) S.addEventListener(ev, end);
   addEventListener('blur', () => end());
-  const set = on => { end(); document.body.classList.toggle('analog', on); $('bSteer').textContent = 'Belok: ' + (on ? 'analog' : 'tombol'); try { localStorage.setItem('madiun_belok', on ? 'analog' : 'tombol'); } catch (_) {} };
-  let on = true; try { on = localStorage.getItem('madiun_belok') !== 'tombol'; } catch (_) {} set(on);
-  $('bSteer').onclick = () => { set(!document.body.classList.contains('analog')); $('bSteer').blur(); };
+  const set = on => { end(); document.body.classList.toggle('analog', on); $('bSteer').textContent = 'Belok: ' + (on ? 'analog' : 'tombol'); };
+  let on = false; try { on = localStorage.getItem('madiun_setir') === 'analog'; } catch (_) {} set(on);      // bawaan: tombol kiri/kanan
+  $('bSteer').onclick = () => { on = !on; set(on); try { localStorage.setItem('madiun_setir', on ? 'analog' : 'tombol'); } catch (_) {} $('bSteer').blur(); };
 }
 /* ---------- HP: menu di satu tombol, gigi otomatis ---------- */
 const HP = matchMedia('(pointer:coarse)').matches;
@@ -436,7 +436,7 @@ async function start() {
     $('bMeet').style.display = '';
   }
   $('load').style.display = 'none';
-  if (HP && !room.want) toast('Geser tuas kiri untuk belok, tahan Kayuh untuk jalan, ketuk cepat berulang untuk kayuh berdiri dan ngebut. Geser layar untuk memutar kamera.', 5500);
+  if (HP && !room.want) toast('Tahan Kayuh untuk jalan, ketuk cepat berulang untuk kayuh berdiri dan ngebut. Geser layar untuk memutar kamera.', 5500);
   requestAnimationFrame(loop);
 }
 start().catch(e => { $('loadTxt').textContent = 'Gagal memuat: ' + e.message; console.error(e); });

@@ -121,7 +121,7 @@ export function buildTrees(list, lite) {
   leafM.customProgramCacheKey = () => 'leaf';
   const woodM = new THREE.MeshStandardMaterial({ color: 0x5a4a3b, roughness: .95 });
   const sets = [[], [], []];
-  list.forEach(([x, z, s], i) => { const h = hash(i, 77); sets[s > 1.15 && h < .55 ? 1 : s < 1.1 && h > .86 ? 2 : 0].push([x, z, s, i]); });
+  list.forEach(([x, z, s, jenis], i) => { const h = hash(i, 77); sets[jenis ?? (s > 1.15 && h < .55 ? 1 : s < 1.1 && h > .86 ? 2 : 0)].push([x, z, s, i]); });
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), S = new THREE.Vector3(), p = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), c = new THREE.Color();
   sets.forEach((set, k) => {
     if (!set.length) return;

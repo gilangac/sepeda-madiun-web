@@ -341,6 +341,7 @@ export function buildKit(map, group, roadDist) {
 
   for (let bi = 0; bi < map.buildings.length; bi++) {
     const b = map.buildings[bi], p = b.p, n = p.length / 2, h = b.h, j = b.c, kind = b.k;
+    if (b.skip) continue;                                             // digambar oleh landmarks.js
     const pal = kind === 'ruko' ? RUKO : kind === 'worship' ? ['#ffffff'] : WALL;
     const wc = tint(pal[Math.floor(j * 997) % pal.length], (j * 13.7) % 1);
     const side = kind === 'ruko' && hash(bi, 2) < .55 ? tint('#c4bfb4', hash(bi, 3), .08) : wc;   // dinding samping ruko sering tanpa cat

@@ -70,6 +70,13 @@
   #rTime{font-size:20px;font-weight:650;line-height:1.2}
   #rLap,#rGap{font-size:12px;color:var(--mut)}
   #rGap{grid-column:1/-1;text-align:center;min-height:17px}
+  #raceBoard{position:fixed;left:14px;top:112px;width:210px;margin:0;padding:6px;list-style:none;display:none;font-size:13px;font-variant-numeric:tabular-nums;pointer-events:none}
+  body.race #raceBoard{display:block}
+  #raceBoard li{display:flex;gap:8px;padding:3px 8px;border-radius:7px}
+  #raceBoard li.me{background:rgba(255,207,112,.2);color:var(--acc);font-weight:650}
+  #raceBoard .no{width:14px;text-align:right;font-weight:700}
+  #raceBoard .who{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #raceBoard .tm{color:var(--mut)}#raceBoard .me .tm{color:inherit}
   #race #rGap.turn{color:var(--acc);font-weight:650}
   #raceHint{position:fixed;left:50%;top:128px;transform:translateX(-50%);background:#a3271f;border-color:#e0695f;font-weight:650;z-index:3;white-space:nowrap}
   #count{position:fixed;left:50%;top:34%;transform:translate(-50%,-50%);font-size:clamp(64px,15vmin,150px);font-weight:800;line-height:1;pointer-events:none;text-shadow:0 4px 24px rgba(0,0,0,.55);white-space:nowrap}
@@ -110,8 +117,8 @@
     #touch [data-t=right]{left:calc(var(--l) + 70px);bottom:var(--b)}
     #touch [data-t=pedal]{right:var(--r);bottom:var(--b);width:74px;height:74px}
     #touch [data-t=brake]{right:calc(var(--r) + 86px);bottom:var(--b)}
-    #touch [data-t=hop]{right:calc(var(--r) + 74px);bottom:calc(var(--b) + 70px);width:50px;height:50px}
-    #touch [data-t=wheelie]{right:calc(var(--r) + 6px);bottom:calc(var(--b) + 88px);width:50px;height:50px}
+    #touch [data-t=wheelie]{right:calc(var(--r) + 74px);bottom:calc(var(--b) + 70px);width:50px;height:50px}
+    #touch [data-t=hop]{right:calc(var(--r) + 6px);bottom:calc(var(--b) + 88px);width:50px;height:50px}
     #touch [data-t=bell]{left:calc(var(--l) + 4px);bottom:calc(var(--b) + 70px);width:50px;height:50px}
     #stick{display:none;pointer-events:auto;touch-action:none;position:fixed;left:var(--l);bottom:var(--b);width:158px;height:64px;border-radius:32px;align-items:center;justify-content:space-between;padding:0 8px;background:rgba(14,17,22,.26);border:1px solid rgba(255,255,255,.28)}
     #stick::before{content:"";position:absolute;inset:-6px -14px -14px}
@@ -143,8 +150,22 @@
     #rPos{font-size:30px}#rTime{font-size:16px}#rLap,#rGap{font-size:11px;color:var(--fg)}
     body.race #combo{top:calc(var(--t) + 62px)}body.race #toast{top:calc(var(--t) + 104px)}body.race #style{display:none}
     #raceHint{top:calc(var(--t) + 64px);min-height:40px}
+    #raceBoard{left:var(--l);top:calc(var(--t) + 82px);width:142px;padding:3px;font-size:11px;line-height:1.3;background:rgba(14,17,22,.4);border:0}
+    #raceBoard li{gap:5px;padding:1px 5px}#raceBoard .no{width:9px}#raceBoard .tm{color:var(--fg)}
   }
-  @media (pointer:coarse) and (max-width:480px){#combo{top:calc(var(--t) + 92px)}#race{top:calc(var(--t) + 84px)}body.race #combo{top:calc(var(--t) + 150px)}#raceHint{top:calc(var(--t) + 146px)}body.race #toast{top:calc(var(--t) + 192px)}}
+  @media (pointer:coarse) and (max-width:480px){#combo{top:calc(var(--t) + 92px)}#race{top:calc(var(--t) + 84px)}body.race #combo{top:calc(var(--t) + 150px)}#raceHint{top:calc(var(--t) + 146px)}body.race #toast{top:calc(var(--t) + 246px)}#raceBoard{top:calc(var(--t) + 146px)}body.lost #raceBoard{display:none}}
+  /* HP mendatar: tombol lebih besar */
+  @media (pointer:coarse) and (orientation:landscape){
+    body.race #tl{max-width:calc(50vw - var(--l) - 190px)}
+    #touch button{width:74px;height:74px;font-size:11px}#touch svg{width:29px;height:29px}
+    #touch [data-t=right]{left:calc(var(--l) + 86px)}
+    #touch [data-t=pedal]{width:94px;height:94px}
+    #touch [data-t=brake]{right:calc(var(--r) + 106px)}
+    #touch [data-t=wheelie]{right:calc(var(--r) + 94px);bottom:calc(var(--b) + 86px);width:66px;height:66px}
+    #touch [data-t=hop],body.walk #touch .foot{right:calc(var(--r) + 12px);bottom:calc(var(--b) + 106px);width:66px;height:66px}
+    #touch [data-t=bell],body.analog #touch [data-t=bell]{bottom:calc(var(--b) + 84px);width:62px;height:62px}
+    #stick{width:190px;height:74px;border-radius:37px}#knob{width:64px;height:64px;margin:-32px}
+  }
   @media (pointer:coarse) and (orientation:landscape) and (max-height:480px){#raceBox.open{display:grid;grid-template-columns:auto 1fr;align-items:center;width:min(480px,calc(100vw - 28px));padding:12px 14px}#raceBox>:not(.lb,.seg){grid-column:1/-1}#bl{width:min(440px,calc(100vw - 28px));grid-template-columns:repeat(3,1fr)}body #bRoom{grid-column:span 2}}
 </style>
 </head>
@@ -172,13 +193,14 @@
   <button id="bCar">Kendaraan: ramai</button>
   <button id="bEco">Hemat daya: mati</button>
   <button id="bGear" style="display:none">Gigi: otomatis</button>
-  <button id="bSteer" style="display:none">Belok: analog</button>
+  <button id="bSteer" style="display:none">Belok: tombol</button>
   <button id="bWalk" style="display:none">Turun sepeda</button>
   <button id="bAllWalk">Semua turun</button>
   <button id="bMeet" style="display:none">Ke titik kumpul</button>
   <button id="bFull">Layar penuh</button>
 </div>
 <div id="race" class="card"><div id="rPos"></div><div><div id="rTime"></div><div id="rLap"></div></div><div id="rGap"></div></div>
+<ol id="raceBoard" class="card" aria-label="Urutan balapan"></ol>
 <button id="raceHint" style="display:none"></button>
 <div id="count" aria-live="assertive"></div>
 <div id="raceBox" class="card"></div>

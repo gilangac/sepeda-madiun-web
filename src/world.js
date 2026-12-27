@@ -6,6 +6,7 @@ import { placeBumps, buildBumps } from './bumps.js';
 import { buildRoute } from './route.js';
 import { planSignals, buildSignals } from './signals.js';
 import { wetRoad, weather, lawn } from './surface.js';
+import { prepLandmarks, buildLandmarks } from './landmarks.js';
 import { buildTrees, buildGrass, buildDrift, buildBirds } from './nature.js';
 
 const TEX = {};
@@ -39,6 +40,7 @@ function textures() {
 
 /* ---------- dunia ---------- */
 export function buildWorld(map, scene, renderer, opt = {}) {
+  const mark0 = prepLandmarks(map);
   const T = textures();
   const R = map.area.r;
   const group = new THREE.Group();
@@ -130,13 +132,14 @@ export function buildWorld(map, scene, renderer, opt = {}) {
   const roadDist = buildRoadDist(map);
   const kit = new THREE.Group(); group.add(kit);
   const extra = buildKit(map, kit, roadDist);
+  if (mark0) { const lm = new THREE.Group(); group.add(lm); extra.push(...buildLandmarks(map, lm, { ...opt, roadDist })); }
   // tiang lampu merah: pohon dan lampu jalan yang menutupinya disingkirkan
   const sig = planSignals(map);
   const clear = (x, z, d) => !sig.list.some(q => { const a = (x - q.px) * q.ux + (z - q.pz) * q.uz, b = (z - q.pz) * q.ux - (x - q.px) * q.uz; return a > -14 && a < d && Math.abs(b) < d; }) && !sig.zebras.some(q => [q.a, q.b].some(e => Math.hypot(e[0] - x, e[1] - z) < 1.8));
-  map.trees = map.trees.filter(([x, z]) => clear(x, z, 4)); map.lamps = map.lamps.filter(([x, z]) => clear(x, z, 1.2));
+  map.trees = map.trees.filter(([x, z]) => clear(x, z, 4)); map.lamps = map.lamps.filter(([x, z]) => clear(x, z, 1.2) && roadDist(x, z) > -.05);   // tiang yang di peta berdiri di aspal ikut dibuang
   for (const q of sig.list) extra.push({ circle: [q.px, q.pz, .14] });
   kit.traverse(o => { if (o.isMesh && o.material.vertexColors && !o.material.transparent && !o.material.alphaTest) weather(o.material); });
-  buildKerbs(map, group, roadDist, sig.zebras);
+  buildKerbs(map, group, roadDist, sig.zebras, mark0);
 
   // pohon
   const trees = buildTrees(map.trees, opt.lite);
@@ -158,9 +161,10 @@ export function buildWorld(map, scene, renderer, opt = {}) {
   return { group, update, bumps, signals, sig, route: buildRoute(map, colliders), roadDist, buildRoadDist, colliders, roadIndex: buildRoadIndex(map) };
 }
 
-// kanstin hitam-putih di tepi jalan besar; terputus di persimpangan
-function buildKerbs(map, group, roadDist, zebras) {
-  const b = new GeoBuf(true), W = { r: .74, g: .73, b: .69 }, K = { r: .035, g: .035, b: .038 }, H = .13, D = .2;
+// kanstin hitam-putih di tepi jalan besar (kuning-hitam di sekitar alun-alun, pelangi di depan pendopo); terputus di persimpangan
+function buildKerbs(map, group, roadDist, zebras, look) {
+  const b = new GeoBuf(true), W = { r: .74, g: .73, b: .69 }, K = { r: .035, g: .035, b: .038 }, H = .13, D = .2, Y = { r: .78, g: .5, b: .03 };
+  const RB = [[.7, .05, .06], [.85, .6, .05], [.12, .5, .12], [.05, .2, .6], [.75, .2, .45], [.8, .3, .04]].map(([r, g, b]) => ({ r, g, b }));
   for (const r of map.roads) {
     if (!['trunk', 'primary', 'secondary', 'tertiary'].includes(r.t)) continue;
     const p = r.p;
@@ -171,7 +175,7 @@ function buildKerbs(map, group, roadDist, zebras) {
         const s = (k + .5) * st, nx = -uz * sg, nz = ux * sg, o = r.w / 2, x = ax + ux * s + nx * o, z = az + uz * s + nz * o;
         if (Math.hypot(x, z) > map.area.r || roadDist(x + nx * .3, z + nz * .3) < .22) continue;
         if (zebras.some(q => Math.hypot(q.a[0] - x, q.a[1] - z) < 1.9 || Math.hypot(q.b[0] - x, q.b[1] - z) < 1.9)) continue;
-        const h = st / 2, c = k % 2 ? W : K, P = (t, d, y) => [x + ux * t + nx * d, y, z + uz * t + nz * d], uv = [[0, 0], [1, 0], [1, 1], [0, 1]];
+        const h = st / 2, c = look?.rainbow(x, z) ? RB[k % 6] : k % 2 ? look?.yellow(x, z) ? Y : W : K, P = (t, d, y) => [x + ux * t + nx * d, y, z + uz * t + nz * d], uv = [[0, 0], [1, 0], [1, 1], [0, 1]];
         b.face([P(-h, 0, 0), P(h, 0, 0), P(h, .03, H), P(-h, .03, H)], [-nx, .15, -nz], uv, c);
         b.face([P(-h, .03, H), P(h, .03, H), P(h, D, H), P(-h, D, H)], [0, 1, 0], uv, c);
         b.face([P(-h, D, 0), P(h, D, 0), P(h, D, H), P(-h, D, H)], [nx, 0, nz], uv, c);
@@ -206,6 +210,7 @@ function buildColliders(map, extra = []) {
       }
   };
   for (const b of map.buildings) {
+    if (b.open) continue;                                            // beratap tanpa dinding: yang padat hanya tiangnya
     const xs = b.p.filter((_, i) => i % 2 === 0), zs = b.p.filter((_, i) => i % 2 === 1);
     add({ poly: b.p }, Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs));
   }

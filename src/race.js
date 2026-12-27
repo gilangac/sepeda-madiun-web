@@ -148,6 +148,7 @@ export class Race {
     $('bRace').onclick = () => { $('bRace').blur(); this.toggle(); }; $('raceHint').onclick = () => this.back();
   }
   get on() { return this.state !== 'off'; }
+  done(id) { return this.on && this.parts.get(id)?.fin != null; }
   get locked() { return this.state === 'wait'; }
   course(k) { return this.courses[k] = this.courses[k] || buildCourse(this.g.map, this.g.world, ROUTES[k]); }
   get net() { const r = this.g.room(); return r?.inside ? r.net : null; }
@@ -313,8 +314,20 @@ export class Race {
     const turn = me.fin == null && this.state === 'go' && C.turns.map(t => ({ t, a: (((t.s - me.d) % C.L) + C.L) % C.L })).filter(q => q.a > 4 && q.a < 90).sort((a, b) => a.a - b.a)[0];
     $('rGap').classList.toggle('turn', !!turn);
     $('rGap').textContent = turn ? `${turn.t.t > 0 ? '← Kiri' : '→ Kanan'} ${Math.round(turn.a / 5) * 5} m${turn.t.name ? ' · ' + turn.t.name.replace('Kyai Haji ', '').replace('Panglima Besar ', '') : ''}` : me.fin != null || this.state !== 'go' ? '' : up && up.fin == null ? `${up.name} ${gap(up, me)} di depan` : dn && dn.fin == null && k === 0 ? `${dn.name} ${gap(me, dn)} di belakang` : '';
+    this.board(o, k);
     const off = this.offT > 1.2, bad = this.wrongT > .7, h = $('raceHint'), show = this.state === 'go' && me.fin == null && (off || bad); h.style.display = show ? '' : 'none'; document.body.classList.toggle('lost', show);
     h.textContent = (off ? 'Keluar lintasan' : 'Salah arah') + (this.g.hp ? ' · ketuk untuk kembali' : ' · tekan R untuk kembali');
+  }
+  // papan urutan: paling banyak 5 baris; pemimpin dan pemain ini selalu tampil
+  board(o, k) {
+    const B = $('raceBoard'), MAX = 5, C = this.C, from = clamp(k - 2, 1, Math.max(1, o.length - MAX + 1)), show = o.length <= MAX ? o : [o[0], ...o.slice(from, from + MAX - 1)], lead = o[0];
+    while (B.children.length < show.length) { const li = this.el('li'); li.append(this.el('span', '', 'no'), this.el('span', '', 'who'), this.el('span', '', 'tm')); B.append(li); }
+    while (B.children.length > show.length) B.lastChild.remove();
+    show.forEach((p, i) => {
+      const li = B.children[i], [no, who, tm] = li.children, put = (e, t) => { if (e.textContent !== t) e.textContent = t; };
+      li.className = p.me ? 'me' : ''; put(no, String(o.indexOf(p) + 1)); put(who, p.name);
+      put(tm, p.fin != null ? (p === lead ? clock(p.fin) : '+' + (p.fin - lead.fin).toFixed(1).replace('.', ',') + ' dtk') : p.left ? 'keluar' : p === lead ? `Ptr ${clamp(Math.floor(p.d / C.L) + 1, 1, this.n)}` : `+${Math.round(Math.max(0, Math.min(lead.d, this.n * C.L) - p.d))} m`);
+    });
   }
   drawMap(g, x, z, MS, sc) {
     if (!this.on) return; const P = this.C.P; g.beginPath(); P.forEach((p, i) => g[i ? 'lineTo' : 'moveTo']((p.x - x) * MS, (p.z - z) * MS)); g.closePath(); g.strokeStyle = '#ff5a4d'; g.lineWidth = 4 / sc; g.lineJoin = 'round'; g.stroke();

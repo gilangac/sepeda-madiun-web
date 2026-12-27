@@ -91,7 +91,8 @@ export class Room {
     for (const r of this.remotes.values()) r.follow(dt, t);
     this.net.send(() => ({ me: pack(ride, ride.pedalling), clock, bots: this.net.host ? this.g.buddies().map(b => [b.name, pack(b.ride, b.pedal)]) : [], cars: () => this.g.cars.pack() }));
     // bersenggolan: tiap perangkat hanya menggeser atau menjatuhkan pemainnya sendiri
-    for (const { ride: o } of this.bikes) {
+    for (const { ride: o, id } of this.bikes) {
+      if (this.g.race.done(id)) continue;                              // sudah finis dan mungkin berhenti di garis: jangan sampai ditabrak
       const dx = ride.x - o.x, dz = ride.z - o.z, d = Math.hypot(dx, dz); if (d >= .95 || d < 1e-6 || Math.abs(ride.y - o.y) > .2) continue;
       const ux = dx / d, uz = dz / d, mine = -(Math.cos(ride.h) * ux - Math.sin(ride.h) * uz) * ride.v, his = (Math.cos(o.h) * ux - Math.sin(o.h) * uz) * o.v;
       ride.x += ux * (.95 - d) * .5; ride.z += uz * (.95 - d) * .5;
