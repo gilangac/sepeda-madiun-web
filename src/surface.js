@@ -22,16 +22,21 @@ function patch(m, id, { frag = '', color = '', rough = '', normal = '', end = ''
 export function wetRoad(m, { puddle = 1, detail = 1, mask = true } = {}) {
   const k = puddle.toFixed(2), d = detail.toFixed(2);
   return patch(m, `wet${k}${d}${mask}`, {
-    frag: 'float gPud=0., gDamp=0.;',
+    frag: `float gPud=0., gDamp=0.;
+      float fbmFar(vec2 p,float k){ return vnoise(p)*.55+vnoise(p*2.13+7.1)*.29+(k>0. ? mix(.5,vnoise(p*4.37+3.7),k) : .5)*.16; }`,
     color: `{
       vec2 w=vWP.xz;
-      float big=fbm3(w*.085+3.), md=fbm3(w*.31+11.);
+      // makin jauh makin sedikit hitungannya; bergeser halus supaya tidak ada garis batas di jalan
+      float dist=length(vViewPosition), near=1.-smoothstep(35.,60.,dist);
+      float big=fbmFar(w*.085+3.,near), md=fbmFar(w*.31+11.,near);
       gPud=smoothstep(.565,.625,big*.62+md*.38)*${k};
       gDamp=clamp(smoothstep(.30,.56,big*.5+md*.5),0.,1.);
-      float patchy=smoothstep(.60,.615,vnoise(floor(w*vec2(.23,.16)+vnoise(w*.05)*2.)*7.7))*${d};
-      diffuseColor.rgb*=mix(vec3(1.),vec3(.72,.71,.70),patchy*.7);
-      float ck=abs(vnoise(w*.55+vnoise(w*1.7)*.9)-.5); float cr=(1.-smoothstep(.0,.011,ck))*smoothstep(.5,.7,vnoise(w*.13+20.))*${d};
-      diffuseColor.rgb*=1.-cr*.55;
+      ${detail ? `if(dist<130.){
+        float patchy=smoothstep(.60,.615,vnoise(floor(w*vec2(.23,.16)+vnoise(w*.05)*2.)*7.7))*${d}*(1.-smoothstep(90.,130.,dist));
+        diffuseColor.rgb*=mix(vec3(1.),vec3(.72,.71,.70),patchy*.7);
+      }
+      float ca=near>0. ? smoothstep(.5,.7,vnoise(w*.13+20.))*near : 0.;   // retakan hanya ada di sebagian tempat; di luar itu tidak dihitung
+      if(ca>0.){ float ck=abs(vnoise(w*.55+vnoise(w*1.7)*.9)-.5); diffuseColor.rgb*=1.-(1.-smoothstep(.0,.011,ck))*ca*${d}*.55; }` : ''}
       diffuseColor.rgb*=vec3(1.12,1.02,.90)*mix(1.05,.66,gDamp);
       diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.46,.44,.41),gPud);
     }`,

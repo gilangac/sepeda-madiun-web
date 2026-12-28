@@ -76,9 +76,11 @@ export class Post {
         vec4 c=texture2D(tC,uv); float d=texture2D(tD,uv).r; vec3 col=c.rgb;
         if(d>=.99999||uLevel<.5) return col;
         vec3 P=vpos(uv,d); 
-        float wet=clamp((1.-c.a)/.96,0.,1.);
-        if(wet>.04){
-          vec3 V=normalize(P), w=(uCW*vec4(P,1.)).xyz; float pud=smoothstep(.35,.9,wet), dist=-P.z;
+        float wet=clamp((1.-c.a)/.96,0.,1.), pud=smoothstep(.35,.9,wet); vec3 V=normalize(P);
+        // kuat pantulan akhir; di bawah batas ini (jalan lembap dilihat dari atas) pantulannya tidak terlihat, jadi tidak dicari
+        float F=.04+.96*pow(1.-max(dot(-V,uUp),0.),3.2), amt=F*mix(wet*.9,.95,pud);
+        if(wet>.04&&amt>.02){
+          vec3 w=(uCW*vec4(P,1.)).xyz; float dist=-P.z;
           float j=ign(gl_FragCoord.xy);
           vec2 rp=(vec2(vnoise(w.xz*7.+uT*.5),vnoise(w.xz*7.+31.-uT*.4))-.5)*mix(.09,.012,pud);
           vec3 N=normalize(uUp+(vec4(rp.x,0.,rp.y,0.)*uCW).xyz), R=reflect(V,N);
@@ -92,8 +94,7 @@ export class Post {
               vec2 ed=smoothstep(vec2(0.),vec2(.07),u)*smoothstep(vec2(0.),vec2(.07),1.-u);
               ok=ed.x*ed.y; hit=mix(texture2D(tQ,u).rgb,texture2D(tC,u).rgb,pud); break; }
             pt=tt; st*=1.21; t+=st; }
-          float F=.04+.96*pow(1.-max(dot(-V,uUp),0.),3.2);
-          col=mix(col,hit,ok*F*mix(wet*.9,.95,pud));
+          col=mix(col,hit,ok*amt*smoothstep(.02,.035,amt));
         }
         if(-P.z<70.) col*=mix(1.,aoAt(uv,P.z),.85*(1.-smoothstep(40.,70.,-P.z)));
         return col; }

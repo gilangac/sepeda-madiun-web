@@ -54,7 +54,7 @@
           "asli"
         ],
         "MAT_Drivetrain_Metal": [
-          "#fd2b2b",
+          "#3f0303",
           "krom"
         ],
         "MAT_Tire_Label": [
@@ -530,7 +530,7 @@
     "cfg": {
       "mats": {
         "MAT_Frame_Main": [
-          "#e7e9ed",
+          "#480a23",
           "metalik"
         ],
         "MAT_Fork": [
@@ -542,20 +542,48 @@
           "glossy"
         ],
         "MAT_Tire_Wall": [
-          "#1c1c1e",
+          "#949494",
           "doff"
         ],
         "MAT_Crank_Arm": [
-          "#e1e2e5",
+          "#5e2240",
           "metalik"
         ],
         "MAT_Chainring": [
-          "#e1e2e5",
+          "#fcfcfc",
           "metalik"
         ],
         "MAT_Rim": [
-          "#27282c",
+          "#131515",
           "glossy"
+        ],
+        "MAT_Cassette": [
+          "#e8e8e8",
+          "asli"
+        ],
+        "MAT_Brake_Bolt": [
+          "#ab447b",
+          "krom"
+        ],
+        "MAT_Seal": [
+          "#460c25",
+          "asli"
+        ],
+        "MAT_Handlepost": [
+          "#252527",
+          "asli"
+        ],
+        "MAT_Brake_Rotor": [
+          "#1d1b1c",
+          "asli"
+        ],
+        "MAT_Caliper": [
+          "#5e3b4a",
+          "krom"
+        ],
+        "MAT_Cable_Clip": [
+          "#460c25",
+          "asli"
         ]
       },
       "groups": {
