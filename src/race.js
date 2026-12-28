@@ -350,13 +350,16 @@ export class Race {
   /* ---------- panel ---------- */
   el(tag, txt, cls, fn) { const e = document.createElement(tag); if (txt != null) e.textContent = txt; if (cls) e.className = cls; if (fn) e.onclick = () => { e.blur(); fn(); }; return e; }
   open(kind, ...kids) { this.panel = kind; $('raceBox').replaceChildren(...kids); $('raceBox').classList.add('open'); document.body.classList.remove('menu'); $('groupBox').classList.remove('open'); $('roomBox').classList.remove('open'); }
-  setup() {
-    const E = (...a) => this.el(...a), row = (label, list, cur, set) => { const r = E('div', null, 'seg'); r.setAttribute('role', 'group'); r.setAttribute('aria-label', label); list.forEach(([t, v]) => { const b = E('button', t, v === cur ? 'on' : '', () => { set(v); this.save(); this.setup(); }); b.setAttribute('aria-pressed', v === cur); r.append(b); }); return [E('div', label, 'mut lb'), r]; };
-    if (this.net && !this.net.host) { this.g.toast('Lomba di ruang ini dimulai oleh tuan ruang.', 3000); return; }
-    const R = ROUTES[this.pick.rt], km = (this.course(this.pick.rt).L * this.pick.n / 1000).toFixed(1).replace('.', ','), rec = this.best[R.key + 't' + this.pick.n], bots = this.g.buddies().length, kids = [E('div', 'Balapan', 'gt'), ...row('Rute', ROUTES.map((q, i) => [q.name, i]), this.pick.rt, v => { if (v !== this.pick.rt) { this.pick.rt = v; this.pick.n = ROUTES[v].laps[0]; } }), E('div', R.info, 'mut'), ...row('Jumlah putaran', [...R.laps].sort().map(v => [String(v), v]), this.pick.n, v => { this.pick.n = v; })];
+  // pilihan rute, putaran dan kecepatan; redraw dipanggil setelah ada yang diubah (dipakai panel ini dan lobi)
+  form(redraw) {
+    const E = (...a) => this.el(...a), row = (label, list, cur, set) => { const r = E('div', null, 'seg'); r.setAttribute('role', 'group'); r.setAttribute('aria-label', label); list.forEach(([t, v]) => { const b = E('button', t, v === cur ? 'on' : '', () => { set(v); this.save(); redraw(); }); b.setAttribute('aria-pressed', v === cur); r.append(b); }); return [E('div', label, 'mut lb'), r]; };
+    const R = ROUTES[this.pick.rt], km = (this.course(this.pick.rt).L * this.pick.n / 1000).toFixed(1).replace('.', ','), rec = this.best[R.key + 't' + this.pick.n], bots = this.g.buddies().length, kids = [...row('Rute', ROUTES.map((q, i) => [q.name, i]), this.pick.rt, v => { if (v !== this.pick.rt) { this.pick.rt = v; this.pick.n = ROUTES[v].laps[0]; } }), E('div', R.info, 'mut'), ...row('Jumlah putaran', [...R.laps].sort().map(v => [String(v), v]), this.pick.n, v => { this.pick.n = v; })];
     if (bots) kids.push(...row('Kecepatan teman', LEVELS.map((l, i) => [l[0], i]), this.pick.lv, v => { this.pick.lv = v; }));
-    kids.push(E('div', `${km} km` + (bots ? ` · lawan ${bots} teman` : this.net ? '' : ' · sendiri, kejar waktu') + (rec ? ` · rekormu ${clock(rec)}` : ''), 'mut'));
-    const r = E('div', null, 'row'); r.append(E('button', 'Mulai', 'on', () => this.start()), E('button', 'Batal', '', () => this.close())); this.open('atur', ...kids, r);
+    kids.push(E('div', `${km} km` + (bots ? ` · lawan ${bots} teman` : this.net ? '' : ' · sendiri, kejar waktu') + (rec ? ` · rekormu ${clock(rec)}` : ''), 'mut')); return kids;
+  }
+  setup() {
+    if (this.net && !this.net.host) { this.g.toast('Lomba di ruang ini dimulai oleh tuan ruang.', 3000); return; }
+    const E = (...a) => this.el(...a), r = E('div', null, 'row'); r.append(E('button', 'Mulai', 'on', () => this.start()), E('button', 'Batal', '', () => this.close())); this.open('atur', E('div', 'Balapan', 'gt'), ...this.form(() => this.setup()), r);
   }
   results(show = false) {
     if (!show && this.panel !== 'hasil') return; const E = (...a) => this.el(...a), me = this.me, o = this.order().filter(p => p.fin != null || !p.left), first = o[0]?.fin ?? 0, k = o.indexOf(me), list = E('ol');

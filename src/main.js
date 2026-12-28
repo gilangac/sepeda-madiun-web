@@ -13,6 +13,7 @@ import { NAMES } from './vehicles.js';
 import { Room, Remote } from './room.js';
 import { cleanCode } from './net.js';
 import { Race } from './race.js';
+import { Lobby } from './lobi.js';
 import { Rider, loadRiderAssets } from './rider.js';
 import { cacheShadows, lightShadows, pace, pacer } from './hemat.js';
 import { Buddy, Trail, Group, nameLabel, MAX_BUDDIES, cloneBikeAssets } from './group.js';
@@ -64,7 +65,7 @@ scene.add(new THREE.HemisphereLight(0xd2d4d6, 0x8a7558, .55));
 const keys = new Set();
 const touch = { pedal: false, brake: false, left: false, right: false, wheelie: false, steer: 0 };   // steer: tuas analog, + = kiri
 addEventListener('keydown', e => {
-  if (e.target && /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
+  if (e.target && /INPUT|SELECT|TEXTAREA/.test(e.target.tagName) || lobby?.on) return;
   keys.add(e.code);
   if (e.code === 'Space' && !e.repeat) hop();
   if ((e.code === 'KeyW' || e.code === 'ArrowUp') && !e.repeat && ride) ride.tap();
@@ -360,7 +361,7 @@ function drawGroupBox() {
 $('bGroup').onclick = () => { if (room?.guest) { toast('Teman otomatis di ruang ini diatur oleh tuan ruang.', 3000); return; } $('roomBox').classList.remove('open'); if ($('groupBox').classList.toggle('open') && HP) $('groupBox').scrollIntoView({ block: 'nearest' }); $('bGroup').blur(); };
 
 /* ---------- main bareng ---------- */
-let room = null, race = null;
+let room = null, race = null, lobby = null;
 function put(x, z, h) { Object.assign(ride, { x, z, h, v: 0, steer: 0, leanA: 0, walk: false, off: false }); ride.land(); ride.inv = 1.5; ride.tapN = 0; trail.reset(x, z, h); camInit = false; }
 function setupRace() {
   race = new Race({
@@ -382,8 +383,24 @@ function setupRoom() {
     ring: r => { const d = Math.hypot(r.ride.x - ride.x, r.ride.z - ride.z); if (d < 60) audio.bell(2300, .9 / (1 + d * .12)); bubble(r.ride, 'ting!', '#8fe3ff'); },
   });
   $('bRoom').onclick = () => { $('groupBox').classList.remove('open'); if ($('roomBox').classList.toggle('open') && HP) $('roomBox').scrollIntoView({ block: 'nearest' }); $('bRoom').blur(); };
-  const code = cleanCode(new URLSearchParams(location.search).get('ruang')); if (code.length === 5) { room.want = code; $('roomBox').classList.add('open'); if (HP) document.body.classList.add('menu'); }
+  const code = cleanCode(new URLSearchParams(location.search).get('ruang')); if (code.length === 5) room.want = code;
   room.draw();
+}
+
+/* ---------- lobi ---------- */
+function setupLobby() {
+  let told = false;
+  lobby = new Lobby({
+    scene, camera, toast, audio, style, race, people, cars, step, goTo, room: () => room, ride: () => ride, buddies: () => buddies, riders: () => riders, rider: () => riders[$('rider').value] || { name: 'Saya' }, sound: toggleSound,
+    pick: i => { $('rider').value = i; $('rider').onchange(); },
+    go: s => { if (!s) { respawn(); camInit = false; return; } put(...s); cars.sweep(ride.x, ride.z, 12); placeBuddies(); },
+    begin: () => { camInit = false; last = performance.now(); if (HP && !told) toast('Tahan Kayuh untuk jalan, ketuk cepat berulang untuk kayuh berdiri dan ngebut. Geser layar untuk memutar kamera.', 5500); told = true; },
+    draw: () => { renderer.shadowMap.needsUpdate = true; if (post) { post.speed = 0; for (let i = 0; i < 2; i++) post.render(uTime.value); } else renderer.render(scene, camera); },
+    // gambar latar lobi hanya sekali, jadi boleh setajam layarnya
+    sharp: on => { renderer.setPixelRatio(on ? Math.min(devicePixelRatio || 1, 2) : dpr); fit(on ? Math.min(devicePixelRatio || 1, 2) : dpr); },
+  });
+  $('bLobby').onclick = () => { $('bLobby').blur(); if (race.on) toast('Hentikan balapannya dulu, lalu kembali ke lobi.', 3000); else { race.close(); keys.clear(); lobby.open(); } };
+  if (new URLSearchParams(location.search).get('lobi') !== '0') lobby.open(room.want ? 'bareng' : null);
 }
 
 async function start() {
@@ -437,8 +454,8 @@ async function start() {
     lb.position.set(map.meet.x, 30, map.meet.z); scene.add(lb);
     $('bMeet').style.display = '';
   }
+  setupLobby();
   $('load').style.display = 'none';
-  if (HP && !room.want) toast('Tahan Kayuh untuk jalan, ketuk cepat berulang untuk kayuh berdiri dan ngebut. Geser layar untuk memutar kamera.', 5500);
   requestAnimationFrame(loop);
 }
 start().catch(e => { $('loadTxt').textContent = 'Gagal memuat: ' + e.message; console.error(e); });
@@ -542,6 +559,7 @@ function loop(t) {
   requestAnimationFrame(loop);
   if (skip(t)) return;
   const ms = t - last, dt = Math.min(.05, ms / 1000); last = t;
+  if (lobby.on) { lobby.tick(dt); return; }
   if (!document.hidden && ms < 200) adapt(ms / pace.slow);          // sebelum menggambar: ganti resolusi menghapus kanvas
   if (perf.thin && (perf.odd = !perf.odd)) renderer.shadowMap.needsUpdate = true;
   step(dt);
@@ -596,7 +614,7 @@ function step(dt) {
   if (!C.yaw) { const u = uTime.value, k = .0016 * Math.min(1, ride.v / 6); camera.rotateX((Math.sin(u * 7.3) + Math.sin(u * 12.7)) * k); camera.rotateZ(-ride.leanA * .10 + Math.sin(u * 5.1) * k * .6); }
   if (shake > .01) { const u = uTime.value; camera.rotateX(Math.sin(u * 61) * .012 * shake); camera.rotateZ(Math.sin(u * 47) * .014 * shake); shake *= Math.exp(-dt * 6); }   // guncangan saat jatuh
   if (post) post.speed = fast;
-  if (window.__freeCam) { const f = window.__freeCam; camera.position.set(...f.pos); camera.up.set(0, 1, 0); camera.lookAt(...f.look); }
+  const f = lobby?.cam || window.__freeCam; if (f) { camera.position.set(...f.pos); camera.up.set(0, 1, 0); camera.lookAt(...f.look); if (f.fov) { camera.fov = f.fov; camera.updateProjectionMatrix(); } }
   for (const b of all) { const d = camera.position.distanceTo(b.label.position); b.near = d < 14; b.label.visible = d > 3 && d < (b.id && !b.bot ? 250 : 60);
     b.bike.root.visible = Math.hypot(camera.position.x - b.ride.x, camera.position.z - b.ride.z) > 1.7; } // teman yang menempel di kamera tidak menutupi layar
   meLabel.visible = !C.fp; meLabel.position.set(ride.x, 2.05 * rider.s + ride.y - (ride.fall ? ride.fall.f * 1.1 : 0), ride.z);
@@ -634,10 +652,7 @@ function step(dt) {
 // panel di atas bilah tombol, setinggi apa pun bilahnya
 function dock() { if (!HP) for (const id of ['groupBox', 'roomBox']) $(id).style.bottom = Math.round(innerHeight - $('bl').getBoundingClientRect().top + 8) + 'px'; }
 new ResizeObserver(dock).observe($('bl'));
-function resize() {
-  dock();
-  const w = innerWidth, h = innerHeight;
-  renderer.setSize(w, h, false); if (post) post.setSize(w * dpr, h * dpr); camera.aspect = w / h; camera.updateProjectionMatrix();
-}
+function fit(k) { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); if (post) post.setSize(w * k, h * k); camera.aspect = w / h; camera.updateProjectionMatrix(); }
+function resize() { dock(); if (lobby?.on) lobby.dirty = true; else fit(dpr); }
 addEventListener('resize', resize); resize();
-window.__game = { get cars() { return cars; }, get room() { return room; }, get race() { return race; }, goTo, adapt, perf, get people() { return people; }, style, audio, ringBell, bubbles, post, trail, group, get world() { return world; }, MOBILE, get dpr() { return dpr; }, get buddies() { return buddies; }, get meLabel() { return meLabel; }, get rider() { return rider; }, get map() { return map; }, get ride() { return ride; }, get bike() { return bike; }, step, keys, touch, camera, renderer, scene };
+window.__game = { get lobby() { return lobby; }, get cars() { return cars; }, get room() { return room; }, get race() { return race; }, goTo, adapt, perf, get people() { return people; }, style, audio, ringBell, bubbles, post, trail, group, get world() { return world; }, MOBILE, get dpr() { return dpr; }, get buddies() { return buddies; }, get meLabel() { return meLabel; }, get rider() { return rider; }, get map() { return map; }, get ride() { return ride; }, get bike() { return bike; }, step, keys, touch, camera, renderer, scene };

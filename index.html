@@ -167,6 +167,71 @@
     #stick{width:190px;height:74px;border-radius:37px}#knob{width:64px;height:64px;margin:-32px}
   }
   @media (pointer:coarse) and (orientation:landscape) and (max-height:480px){#raceBox.open{display:grid;grid-template-columns:auto 1fr;align-items:center;width:min(480px,calc(100vw - 28px));padding:12px 14px}#raceBox>:not(.lb,.seg){grid-column:1/-1}#bl{width:min(440px,calc(100vw - 28px));grid-template-columns:repeat(3,1fr)}body #bRoom{grid-column:span 2}}
+  /* ---------- lobi ---------- */
+  #lobi{display:none}
+  body.lobi>*:not(#c,#lobi,#toast,#attr,#load){display:none!important}
+  body.lobi #lobi{--x:48px;--y:38px;--k:rgba(18,21,27,.74);--ku:#ffc93c;--h:#17191d;display:block;position:fixed;inset:0;z-index:7;color:#fff;font:500 16px/1.35 "Avenir Next",system-ui,sans-serif;background:linear-gradient(90deg,rgba(12,15,20,.62),rgba(12,15,20,0) 48%)}
+  body.lobi-pan #lobi{background:linear-gradient(180deg,rgba(12,15,20,.45),rgba(12,15,20,0) 24%)}
+  body.lobi #toast{z-index:8;top:24px}
+  @media (orientation:landscape){body.lobi-pan #toast{left:30%;top:88px;max-width:42vw}}
+  body.lobi #attr{z-index:8;left:var(--ax,48px);right:auto;bottom:14px;transform:none}
+  #lobi button{font:inherit;color:inherit;border:0;background:none;padding:0;text-align:left}
+  #lobi button:focus-visible{outline:3px solid #fff;outline-offset:3px}
+  #lobi svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none;filter:none}
+  #lobi .top{position:absolute;left:var(--x);right:var(--x);top:var(--y);display:flex;justify-content:space-between;align-items:flex-start}
+  #lobi h1{margin:0;font-size:30px;font-weight:800;letter-spacing:-.01em;line-height:1}
+  #lobi .kerb{height:7px;width:132px;margin-top:10px;background:repeating-linear-gradient(90deg,#ffc93c 0 22px,#15171b 22px 44px)}
+  #lobi .ics{display:flex;gap:10px}
+  #lobi .ic{height:46px;min-width:46px;padding:0 14px;border-radius:12px;background:var(--k);display:flex;align-items:center;justify-content:center;font-weight:600;font-size:15px}
+  #lobi [hidden]{display:none!important}
+  #lobi .menu{position:absolute;left:var(--x);top:clamp(112px,20vh,182px);width:400px;display:grid;gap:12px}
+  #lobi .m{display:flex;gap:16px;align-items:center;padding:17px 20px;border-radius:16px;background:var(--k);transition:background .15s}
+  #lobi .m svg{width:32px;height:32px}#lobi .m b{display:block;font-size:22px;font-weight:700;line-height:1.2}#lobi .m i{font-style:normal;font-size:15px;color:#d5d9e0}
+  #lobi .m.on{background:var(--ku);color:var(--h)}#lobi .m.on i{color:#4a3c10}
+  #lobi .m em{margin-left:auto;font-style:normal;font-size:13px;font-weight:700;padding:4px 10px;border-radius:20px;background:#fff;color:var(--h)}
+  @media (hover:hover){#lobi .m:not(.on):hover,#lobi .chips button:not(.on):hover,#lobi button.ic:hover{background:rgba(44,50,61,.86)}#lobi .go:hover,#lobi .big:hover,#lobi .m.on:hover{background:#ffd766}}
+  #lobi .from{position:absolute;left:var(--x);bottom:48px}#lobi .lab{font-size:15px;margin-bottom:8px;font-weight:600}
+  #lobi .chips{display:flex;gap:8px}#lobi .chips button{padding:10px 15px;border-radius:11px;background:var(--k);font-weight:600;font-size:15px;white-space:nowrap}#lobi .chips .on{background:#fff;color:var(--h)}
+  #lobi .end{position:absolute;right:var(--x);bottom:48px;display:flex;gap:44px;align-items:center}
+  #lobi .me{display:flex;gap:14px;align-items:center;background:var(--k);border-radius:14px;padding:10px 12px 10px 18px;white-space:nowrap}
+  #lobi .me b{font-size:19px;display:block;line-height:1.15}#lobi .me i{font-style:normal;font-size:14px;color:#d5d9e0}#lobi .me button{background:#fff;color:var(--h);border-radius:9px;padding:9px 14px;font-weight:700;font-size:15px}
+  #lobi .go{background:var(--ku);color:var(--h);border-radius:18px;font-size:28px;font-weight:800;padding:22px 46px;display:flex;gap:14px;align-items:center;box-shadow:0 10px 30px rgba(0,0,0,.3);white-space:nowrap}#lobi .go svg{width:28px;height:28px;stroke-width:3}
+  #lobi .back,#lobi .pan{display:none}
+  body.lobi-pan #lobi :is(.menu,.from,.end,.logo){display:none}
+  body.lobi-pan #lobi .back{display:flex;align-items:center;gap:14px;font-size:27px;font-weight:800;line-height:1.1}#lobi .back svg{width:46px;height:46px;padding:11px;background:var(--k);border-radius:12px}
+  body.lobi-pan #lobi .pan{position:absolute;right:var(--x);top:112px;bottom:48px;width:420px;border-radius:20px;background:rgba(18,21,27,.86);padding:26px;display:flex;flex-direction:column;gap:12px;overflow-y:auto;scrollbar-width:none}
+  #lobi .pan>*{flex:none}#lobi .pan p{margin:0}#lobi .pan .sp{flex:1}#lobi .pan .lab{margin:0}
+  #lobi .pan .mut{font-size:14px;color:#c9ced7}#lobi .pan .lb{font-size:15px;color:#fff;font-weight:600;margin-top:8px}
+  #lobi .pan .seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:8px}
+  #lobi .pan .seg button,#lobi .pan .opt,#lobi .who5 button,#lobi #roomBox button{text-align:center;padding:11px 12px;border-radius:11px;background:rgba(255,255,255,.1);font-weight:600;font-size:15px}
+  #lobi .pan .seg button{padding:11px 4px}#lobi .pan .opt{text-align:left;padding:14px 16px}
+  #lobi .pan .seg .on,#lobi .who5 .on,#lobi #roomBox button.on{background:#fff;color:var(--h)}
+  #lobi .who5{display:grid;grid-template-columns:1fr 1fr;gap:8px}#lobi .who5 button{display:flex;align-items:center;gap:10px}#lobi .who5 s{width:20px;height:20px;border-radius:50%;box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.55),0 0 0 1px rgba(0,0,0,.25)}
+  #lobi .big{background:var(--ku);color:var(--h);border-radius:15px;font-size:22px;font-weight:800;padding:17px;text-align:center}
+  #lobi :is(#roomBox,#groupBox){display:flex;position:static;width:auto;background:none;border:0;border-radius:0;padding:0;margin-top:8px;gap:10px;grid-column:auto}
+  #lobi #roomBox .gt{display:none}#lobi #roomBox .code{font-size:34px;letter-spacing:.12em;color:var(--ku)}#lobi #roomBox input{border-radius:11px;padding:11px 14px;min-height:46px}#lobi #groupBox .gt{font-size:15px;font-weight:600}
+  #lobi #groupBox{display:grid;grid-template-columns:1fr 1fr;gap:4px 8px}#lobi #groupBox .gt{grid-column:1/-1}#lobi #groupBox label{min-height:36px}#lobi #groupBox input{accent-color:#ffc93c;width:18px;height:18px}
+  /* layar pendek (HP mendatar, jendela kecil) */
+  @media (max-height:620px) and (orientation:landscape){
+    body.lobi #lobi{--x:max(24px,env(safe-area-inset-left),env(safe-area-inset-right));--y:18px}body.lobi #attr{left:50%;bottom:3px;transform:translateX(-50%)}
+    #lobi h1{font-size:21px}#lobi .kerb{height:5px;width:92px;margin-top:6px}#lobi .ic{height:44px;min-width:44px;padding:0 11px}#lobi .rec{display:none}
+    #lobi .menu{top:clamp(66px,20vh,110px);width:272px;gap:7px}#lobi .m{padding:7px 14px;gap:12px;border-radius:12px;min-height:50px}#lobi .m svg{width:24px;height:24px}#lobi .m b{font-size:16px}#lobi .m i{font-size:13px;display:block;line-height:1.15}#lobi .m em{font-size:12px;padding:3px 8px}
+    #lobi .from{bottom:20px}#lobi .from .lab{display:none}#lobi .chips button{padding:11px 13px;font-size:14px;min-height:42px}
+    #lobi .end{bottom:20px;gap:20px}#lobi .go{font-size:21px;padding:12px 26px;border-radius:14px}#lobi .go svg{width:20px;height:20px}#lobi .me{padding:6px 7px 6px 13px;gap:10px}#lobi .me b{font-size:15px}#lobi .me i{display:none}#lobi .me button{padding:8px 11px;font-size:14px}
+    body.lobi-pan #lobi .back{font-size:20px;gap:11px}body.lobi-pan #lobi .pan{top:18px;bottom:20px;width:min(384px,50vw);padding:12px 16px;gap:6px;border-radius:16px}#lobi .pan .seg button,#lobi .who5 button{padding-top:7px;padding-bottom:7px;min-height:38px}#lobi .who5{grid-template-columns:repeat(3,1fr);gap:6px}#lobi .who5 button{gap:7px;padding-left:9px;padding-right:4px;font-size:14px}#lobi .who5 s{width:16px;height:16px}#lobi .pan .mut{font-size:13px}body.lobi-pan #lobi .ics{display:none}
+    #lobi .pan .lb{margin-top:2px;font-size:14px}#lobi .pan .big{font-size:18px;padding:11px;position:sticky;bottom:0;border-radius:12px}
+  }
+  @media (max-height:620px) and (max-width:760px) and (orientation:landscape){#lobi .me{background:none;padding:0}#lobi .me span{display:none}#lobi .end{gap:10px}#lobi .go{font-size:18px;padding:11px 18px}#lobi .chips{gap:6px}#lobi .chips button{padding:11px 10px;font-size:13px}}
+  /* HP tegak: pengendara di atas, menu di bawah */
+  @media (orientation:portrait){
+    body.lobi #lobi{--x:16px;--y:max(16px,env(safe-area-inset-top));background:linear-gradient(0deg,rgba(12,15,20,.78),rgba(12,15,20,0) 66%)}body.lobi #attr{left:50%;bottom:4px;transform:translateX(-50%)}
+    #lobi h1{font-size:23px}#lobi .kerb{height:5px;width:92px;margin-top:7px}#lobi .rec{display:none}
+    #lobi .menu{top:auto;bottom:calc(max(22px,env(safe-area-inset-bottom)) + 132px);right:var(--x);width:auto;gap:8px}#lobi .m{padding:9px 16px;border-radius:14px}#lobi .m svg{width:27px;height:27px}#lobi .m b{font-size:18px}#lobi .m i{font-size:14px}
+    #lobi .from{right:var(--x);bottom:calc(max(22px,env(safe-area-inset-bottom)) + 72px)}#lobi .from .lab{display:none}#lobi .chips button{flex:1;text-align:center;padding:12px 6px;font-size:14px}
+    #lobi .end{left:var(--x);bottom:max(22px,env(safe-area-inset-bottom));gap:8px}#lobi .me{background:none;padding:0}#lobi .me span{display:none}#lobi .me button{height:60px;border-radius:14px;padding:0 18px}#lobi .go{flex:1;justify-content:center;font-size:21px;padding:0;height:60px;border-radius:14px}#lobi .go svg{width:21px;height:21px}
+    body.lobi-pan #lobi .pan{left:var(--x);width:auto;top:auto;bottom:max(22px,env(safe-area-inset-bottom));max-height:58vh;padding:18px}#lobi .pan .big{position:sticky;bottom:0}
+    body.lobi-pan #lobi .back{font-size:22px}
+  }
 </style>
 </head>
 <body>
@@ -184,6 +249,7 @@
   <b>W/↑</b> kayuh, ketuk cepat berulang untuk kayuh berdiri dan ngebut · <b>Shift</b> sprint · <b>A D/← →</b> belok · <b>S/↓</b> rem, tahan saat berhenti untuk mundur · <b>Spasi</b> lompat · <b>X</b> tahan untuk wheelie · <b>T</b> turun / naik sepeda (lalu <b>W S</b> menuntun) · <b>G</b> semua turun / naik · <b>K</b> bel · <b>L</b> balapan · <b>B</b> kayuh mundur · <b>Q E</b> gigi · <b>C</b> kamera (belakang, dekat, jauh, samping, mata) · <b>geser layar</b> putar kamera · <b>roda</b> zoom · <b>klik 2×</b> kamera awal · <b>M</b> suara · <b>R</b> ke titik kumpul · <b>F</b> layar penuh · <b>H</b> sembunyikan
 </div>
 <div id="bl" class="card">
+  <button id="bLobby">Lobi</button>
   <button id="bRoom">Main bareng</button>
   <button id="bRace">Balapan</button>
   <label for="rider">Sepeda</label><select id="rider"></select>
@@ -221,6 +287,7 @@
   <button data-t="walk" class="foot" aria-label="Naik sepeda"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V6M7 11l5-5 5 5"/></svg>Naik</button>
   <button data-t="pedal" aria-label="Kayuh"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12l6-6 6 6M6 19l6-6 6 6"/></svg>Kayuh</button>
 </div>
+<main id="lobi"></main>
 <div id="load"><h1>Sepeda Madiun</h1><div id="loadBar"><div id="loadFill"></div></div><div id="loadTxt">Memuat…</div></div>
 
 <script type="importmap">
