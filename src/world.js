@@ -81,7 +81,7 @@ export function buildWorld(map, scene, renderer, opt = {}) {
 
   // jalan
   const asphalt = new GeoBuf(), pave = new GeoBuf(), dirt = new GeoBuf(), walk = new GeoBuf(), mark = new GeoBuf(), mYellow = new GeoBuf();
-  const sorted = [...map.roads].sort((a, b) => a.r - b.r);
+  const sorted = [...map.roads, ...(map.aprons || [])].sort((a, b) => a.r - b.r);     // aprons: aspal pelebaran simpang, bukan jalur kendaraan
   for (const r of sorted) {
     const y = .02 + r.r * .004;
     const foot = r.t === 'footway' || r.t === 'path' || r.t === 'pedestrian' || r.s === 'paving';
@@ -144,9 +144,9 @@ export function buildWorld(map, scene, renderer, opt = {}) {
   const sig = planSignals(map);
   const clear = (x, z, d) => !sig.list.some(q => { const a = (x - q.px) * q.ux + (z - q.pz) * q.uz, b = (z - q.pz) * q.ux - (x - q.px) * q.uz; return a > -14 && a < d && Math.abs(b) < d; }) && !sig.zebras.some(q => [q.a, q.b].some(e => Math.hypot(e[0] - x, e[1] - z) < 1.8));
   let street = null;
-  if (pahlawan) { const g = new THREE.Group(); group.add(g); street = buildPahlawan(map, g, pahlawan, { ...opt, roadDist, extra, clear }); extra.push(...street); }
+  if (pahlawan) { const g = new THREE.Group(); group.add(g); street = buildPahlawan(map, g, pahlawan, { ...opt, roadDist, extra, clear, zebras: sig.zebras }); extra.push(...street); }
   map.trees = map.trees.filter(([x, z]) => clear(x, z, 4)); map.lamps = map.lamps.filter(([x, z]) => clear(x, z, 1.2) && roadDist(x, z) > -.05);   // tiang yang di peta berdiri di aspal ikut dibuang
-  for (const q of sig.list) extra.push({ circle: [q.px, q.pz, .14] });
+  for (const q of sig.list) for (const [x, z] of [[q.px, q.pz], ...(q.more || [])]) extra.push({ circle: [x, z, q.fwd ? .2 : .14] });
   kit.traverse(o => { if (o.isMesh && o.material.vertexColors && !o.material.transparent && !o.material.alphaTest) weather(o.material); });
   buildKerbs(map, group, roadDist, sig.zebras, mark0);
 
@@ -174,8 +174,8 @@ export function buildWorld(map, scene, renderer, opt = {}) {
 function buildKerbs(map, group, roadDist, zebras, look) {
   const b = new GeoBuf(true), W = { r: .74, g: .73, b: .69 }, K = { r: .035, g: .035, b: .038 }, H = .13, D = .2, Y = { r: .78, g: .5, b: .03 };
   const RB = [[.7, .05, .06], [.85, .6, .05], [.12, .5, .12], [.05, .2, .6], [.75, .2, .45], [.8, .3, .04]].map(([r, g, b]) => ({ r, g, b }));
-  for (const r of map.roads) {
-    if (!['trunk', 'primary', 'secondary', 'tertiary'].includes(r.t)) continue;
+  for (const r of [...map.roads, ...(map.aprons || [])]) {
+    if (!['trunk', 'primary', 'secondary', 'tertiary', 'apron'].includes(r.t)) continue;
     const p = r.p;
     for (let i = 0; i < p.length - 2; i += 2) {
       const ax = p[i], az = p[i + 1], L = Math.hypot(p[i + 2] - ax, p[i + 3] - az); if (L < .5) continue;
@@ -184,7 +184,7 @@ function buildKerbs(map, group, roadDist, zebras, look) {
         const s = (k + .5) * st, nx = -uz * sg, nz = ux * sg, o = r.w / 2, x = ax + ux * s + nx * o, z = az + uz * s + nz * o;
         if (!inArea(map.area, x, z) || roadDist(x + nx * .3, z + nz * .3) < .22) continue;
         if (zebras.some(q => Math.hypot(q.a[0] - x, q.a[1] - z) < 1.9 || Math.hypot(q.b[0] - x, q.b[1] - z) < 1.9)) continue;
-        const h = st / 2, c = look?.rainbow(x, z) ? RB[k % 6] : k % 2 ? look?.yellow(x, z) ? Y : W : K, P = (t, d, y) => [x + ux * t + nx * d, y, z + uz * t + nz * d], uv = [[0, 0], [1, 0], [1, 1], [0, 1]];
+        const h = st / 2, c = look?.rainbow(x, z) ? RB[k % 6] : k % 2 ? r.yk || look?.yellow(x, z) ? Y : W : K, P = (t, d, y) => [x + ux * t + nx * d, y, z + uz * t + nz * d], uv = [[0, 0], [1, 0], [1, 1], [0, 1]];
         b.face([P(-h, 0, 0), P(h, 0, 0), P(h, .03, H), P(-h, .03, H)], [-nx, .15, -nz], uv, c);
         b.face([P(-h, .03, H), P(h, .03, H), P(h, D, H), P(-h, D, H)], [0, 1, 0], uv, c);
         b.face([P(-h, D, 0), P(h, D, 0), P(h, D, H), P(-h, D, H)], [nx, 0, nz], uv, c);
@@ -245,7 +245,7 @@ function buildColliders(map, extra = []) {
 function buildRoadDist(map) {
   const cell = 20, grid = new Map();
   const key = (i, j) => i * 100003 + j;
-  map.roads.forEach(r => {
+  [...map.roads, ...(map.aprons || [])].forEach(r => {
     const p = r.p;
     for (let k = 0; k < p.length - 2; k += 2) {
       const m = r.w / 2 + 2;

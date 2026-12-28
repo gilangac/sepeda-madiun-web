@@ -46,8 +46,10 @@ export class Traffic {
     const key = (big ? 'b' : 's') + Math.min(lane, 2), c = e.c = e.c || {}; if (key in c) return c[key]; if (big && e.small) return c[key] = null;
     const l0 = this.lat(e, big, lane), m = e.r.w / 2 - (big ? .85 : .5), F = big ? this.free.b : this.free.s, P = [];
     for (let i = 0, n = Math.max(1, Math.round(e.L / STEP)); i <= n; i++) {
-      const t = e.L * i / n, x = e.a.x + e.ux * t, z = e.a.z + e.uz * t; let ok = null;
-      for (let k = 0; k < 26; k++) { const l = l0 + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * .35; if (Math.abs(l) <= m && F(x - e.uz * l, z + e.ux * l)) { ok = l; break; } }
+      const t = e.L * i / n, x = e.a.x + e.ux * t, z = e.a.z + e.uz * t; let ok = null, l1 = l0;
+      // pulau di tengah jalan: menepi pelan-pelan mengikuti garis kejutnya
+      for (const q of this.map.islands || []) { const s = Math.abs((q.x - x) * e.ux + (q.z - z) * e.uz), c = -(q.x - x) * e.uz + (q.z - z) * e.ux; if (s > 11 || Math.abs(c) > 4.8) continue; const need = (q.r + (big ? 1.2 : .8)) * Math.min(1, (11 - s) / 7.5), sd = l0 > c ? 1 : -1; if ((l0 - c) * sd < need) l1 = c + sd * need; }
+      for (let k = 0; k < 26; k++) { const l = l1 + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * .35; if (Math.abs(l) <= m && F(x - e.uz * l, z + e.ux * l)) { ok = l; break; } }
       if (ok === null || (e.two && ok > (big ? .7 : 1.2))) return c[key] = null; P.push([t, ok]);
     }
     for (let i = P.length - 2; i >= 0; i--) P[i][1] = Math.max(P[i + 1][1] - .5, Math.min(P[i + 1][1] + .5, P[i][1])); for (let i = 1; i < P.length; i++) P[i][1] = Math.max(P[i - 1][1] - .5, Math.min(P[i - 1][1] + .5, P[i][1]));
@@ -176,8 +178,11 @@ export class Traffic {
         for (let k = 0; k <= 20; k += 2.5) { const q = this.at(o, Math.min(o.s + k, o.P[o.P.length - 1].s)); const x = q.x - q.uz * l, z = q.z + q.ux * l; if (!F(x, z) || this.world.roadDist(x, z) > -hw + .1) return false; }
         return !near.some(n => { const g = n.s - o.s; if (Math.abs(n.l - l) > hw + n.r + .3) return false; if (n.vs < -.6) return g > -4 && g < 16 + (o.v + 3 - n.vs) * 3.6; return g > -o.L - 2 - Math.max(0, n.vs - o.v) * 2 && g < 9 && n.d !== slow?.n.d && !pack.includes(n); });
       };
-      if (slow && !turning && !red && o.k !== NAMES.indexOf('becak')) { const need = Math.max(...[slow.n, ...pack].map(n => n.l + n.r)) + hw + .45; o.latT = need > .2 && need < 5 && ok(need) ? need : o.lat > .3 && ok(o.lat) ? o.lat : 0; if (o.latT > .2) this.stat.pass = (this.stat.pass || 0) + dt; }
-      else if (o.latT > 0 && (turning || !near.some(n => !n.d.p && n.s > o.s - o.L * .5 - n.r - 1.2 && n.s < o.s + 16 && n.vs > -.6 && Math.abs(n.l) < hw + n.r + .3))) o.latT = 0;
+      const isle = (this.map.noPass || []).some(q => { const f = (q[0] - X) * c0 + (q[1] - Z) * s0; return f > -7 && f < 34 && Math.abs((q[1] - Z) * c0 - (q[0] - X) * s0) < 8; });      // dekat median atau pulau: jangan menyalip
+      if (slow && !isle && !turning && !red && o.k !== NAMES.indexOf('becak')) { const need = Math.max(...[slow.n, ...pack].map(n => n.l + n.r)) + hw + .45; o.latT = need > .2 && need < 5 && ok(need) ? need : o.lat > .3 && ok(o.lat) ? o.lat : 0; if (o.latT > .2) this.stat.pass = (this.stat.pass || 0) + dt; }
+      else if (o.latT > 0 && (turning || isle || !near.some(n => !n.d.p && n.s > o.s - o.L * .5 - n.r - 1.2 && n.s < o.s + 16 && n.vs > -.6 && Math.abs(n.l) < hw + n.r + .3))) o.latT = 0;
+      // jangan kembali ke lajur bila ada median atau pulau di antaranya
+      if (o.latT === 0 && o.lat > .3) out: for (let k = -o.L / 2 - .5; k <= 7; k += 1.2) { const q = this.at(o, Math.max(o.P[0].s, Math.min(o.s + k, o.P[o.P.length - 1].s))); for (let l = o.lat; l > 0; l -= .5) if (!F(q.x - q.uz * l, q.z + q.ux * l)) { o.latT = o.lat; break out; } }
     }
     o.a = Math.max(-7, Math.min(a, v0 >= o.v ? spec[1] * (1 - (o.v / Math.max(.5, v0)) ** 4) : -Math.min(4, (o.v - v0) * 2)));
     if (o.end && o.P[o.P.length - 1].s - front < 1) o.dead = true;

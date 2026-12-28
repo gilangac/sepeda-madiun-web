@@ -11,6 +11,9 @@ const ROUTES = [
   { key: '', name: 'Alun-alun', oneway: true, laps: [2, 1, 3, 5], via: [[-88, 21], [-9, 91], [96, 40], [-1, -89]], info: 'Keliling alun-alun' },
   { key: 'p-', name: 'Panjang', laps: [1, 2, 3], via: [[-88, 21], [-1, -89], [154, -85], [314, -60], [289, 131], [219, 382], [149, 392], [156, 591], [-55, 594], [-216, 393], [-194, 211], [-59, 213], [16, 195], [12, 128], [-88, 83]],
     info: 'Lewat Semeru, Pahlawan, Batanghari, Citandui, Merpati, Kutilang, Nuri, Agus Salim' },
+  // melewati simpang Tugu 0 km dua kali: pertama belok ke selatan (Whoosh, kereta Bogowonto), kedua ke utara menyusuri Jalan Pahlawan
+  { key: 'l-', name: 'Landmark', laps: [1, 2, 3], via: [[-88, 21], [-9, 91], [78.7, 106.3], [260.8, 141.8], [285.4, 255.4], [54.3, 213], [16.4, 195], [12, 128], [77.2, 115.7], [260.8, 141.8], [334, -190], [364.6, -400], [386.9, -611], [68.2, -577.5], [76, -432.5], [97.4, -88.3], [-1, -89]],
+    info: 'Masjid, Alun-alun, Tugu 0 km, Whoosh, kereta Bogowonto, lalu Jalan Pahlawan sampai gapura utara' },
 ];
 const LEVELS = [['Santai', 6.7, 7.6], ['Seru', 8.3, 9.7], ['Ngebut', 9.9, 11.3]];   // laju teman (m/s) dari yang paling santai sampai paling semangat
 const COUNT = 4.2;                                                  // detik dari garis start sampai mulai
@@ -52,11 +55,17 @@ export function buildCourse(map, world, route = ROUTES[0]) {
   // ruang ke kiri (lo) dan kanan (hi) dari garis tengah yang masih badan jalan dan bebas rintangan
   const ok = (p, l) => { const x = p.x - p.uz * l, z = p.z + p.ux * l; return world.route.free(x, z) && world.roadDist(x, z) < -.55; };
   pts.forEach((p, i) => { const a = at(i - 1), b = at(i + 1), L = Math.hypot(b.x - a.x, b.z - a.z); p.ux = (b.x - a.x) / L; p.uz = (b.z - a.z) / L; });
-  for (const p of pts) {
-    let c = 0; for (let k = 1; k < 30 && !ok(p, c); k++) c = (k % 2 ? 1 : -1) * Math.ceil(k / 2) * .3;
-    p.lo = p.hi = c; while (p.lo > -p.w / 2 && ok(p, p.lo - .3)) p.lo -= .3; while (p.hi < p.w / 2 && ok(p, p.hi + .3)) p.hi += .3;
-    p.l = (p.lo + p.hi) / 2;
-  }
+  // celah-celah bebas di tiap titik; dipilih rangkaian yang paling lega dan tidak melompati pulau atau median di tengah jalan
+  const gaps = pts.map(p => {
+    const m = Math.floor(p.w / .6), g = []; let a = null; for (let k = -m; k <= m + 1; k++) { const l = k * .3, y = k <= m && ok(p, l); if (y && a === null) a = l; if (!y && a !== null) { if (l - .3 - a > .8) g.push([a, l - .3]); a = null; } }
+    if (!g.length) { let c = 0; for (let k = 1; k < 30 && !ok(p, c); k++) c = (k % 2 ? 1 : -1) * Math.ceil(k / 2) * .3; g.push([c, c]); } return g;
+  });
+  { const i0 = Math.max(0, gaps.findIndex(g => g.length === 1)); let S = gaps[i0].map(() => 0); const from = [];
+    for (let k = 1; k < n; k++) { const G = gaps[(i0 + k) % n], B = gaps[(i0 + k - 1) % n]; const F = [], T = G.map(([a, b], q) => { let m = -1e9; B.forEach(([c, d], e) => { const v = S[e] + (Math.min(b, d) - Math.max(a, c) < .8 ? -80 : 0); if (v > m) { m = v; F[q] = e; } }); return m + Math.min(5, b - a); }); from[k] = F; S = T; }
+    let q = S.indexOf(Math.max(...S)); for (let k = n - 1; k >= 0; k--) { const p = pts[(i0 + k) % n]; [p.lo, p.hi] = gaps[(i0 + k) % n][q]; p.l = (p.lo + p.hi) / 2; if (k) q = from[k][q]; } }
+  // benda keras (tugu, median, pulau) dijauhi lebih lebar daripada bibir jalan, supaya yang memotong tikungan tidak menyerempet
+  const hard = (p, l) => world.roadDist(p.x - p.uz * l, p.z + p.ux * l) < -.55;
+  for (const p of pts) { const m = clamp((p.hi - p.lo - 3) / 2, 0, .8), a = hard(p, p.lo - .3), b = hard(p, p.hi + .3); if (a) p.lo += m; if (b) p.hi -= m; p.l = (p.lo + p.hi) / 2; }
   // jalur balap: ditarik lurus dulu, lalu dilenturkan seperti bilah kayu supaya tikungannya selebar mungkin (luar, dalam, luar)
   const X = p => p.x - p.uz * p.l, Z = p => p.z + p.ux * p.l;
   for (let k = 0; k < 1100; k++) for (let i = 0; i < n; i++) {
@@ -123,19 +132,23 @@ function buildProps(C, world) {
   const chev = dir => M({ map: keep(paint(256, 128, g => {
     g.fillStyle = '#f6f4ee'; g.fillRect(0, 0, 256, 128); g.strokeStyle = '#c8202b'; g.lineWidth = 26; g.lineJoin = 'miter';
     for (const x of [64, 134, 204]) { const s = dir > 0 ? -24 : 24; g.beginPath(); g.moveTo(x - s, 14); g.lineTo(x + s, 64); g.lineTo(x - s, 114); g.stroke(); }
-  })) }), at = { 1: [], '-1': [] };
+  })) }), at = { 1: [], '-1': [] }, twin = [];
   for (const { i, t } of C.turns) {
-    const out = Math.sign(t), eye = C.P[(i - 12 + C.n) % C.n];
+    // simpang yang dilewati dua kali: papannya hanya muncul menjelang tikungannya sendiri
+    const out = Math.sign(t), eye = C.P[(i - 12 + C.n) % C.n], o = C.P[i], own2 = C.P.some((q, k) => { const d = Math.abs(k - i); return Math.min(d, C.n - d) > 40 && Math.hypot(q.x - o.x, q.z - o.z) < 14; }), put = own2 ? [] : at[out]; if (own2) twin.push({ out, put, s: o.s });
     for (const k of [-3, 0, 3]) {
       const q = C.P[(i + k + C.n) % C.n]; let l = q.w / 2 + 1; const pos = () => [q.x - q.uz * l * out, q.z + q.ux * l * out];
       while (l < q.w / 2 + 9 && !(world.route.free(...pos()) && world.roadDist(...pos()) > .3)) l += .4; if (l >= q.w / 2 + 9) l = q.w / 2 + 1.5; if (!world.route.free(...pos())) continue;
-      const [x, z] = pos(); at[out].push(new THREE.Matrix4().makeRotationY(Math.atan2(eye.x - x, eye.z - z)).setPosition(x, 0, z));
+      const [x, z] = pos(); put.push(new THREE.Matrix4().makeRotationY(Math.atan2(eye.x - x, eye.z - z)).setPosition(x, 0, z));
     }
   }
-  const many = (geo, mat, list) => { if (!list.length) return; const m = new THREE.InstancedMesh(keep(geo), mat, list.length); list.forEach((q, i) => m.setMatrixAt(i, q)); m.castShadow = m.receiveShadow = true; m.computeBoundingSphere(); own.push(m); G.add(m); };
+  const many = (geo, mat, list, to = G) => { if (!list.length) return; const m = new THREE.InstancedMesh(keep(geo), mat, list.length); list.forEach((q, i) => m.setMatrixAt(i, q)); m.castShadow = m.receiveShadow = true; m.computeBoundingSphere(); own.push(m); to.add(m); };
+  const poles = (list, g) => { for (const x of [-.7, .7]) many(new THREE.BoxGeometry(.06, .75, .06).translate(x, .37, -.02), white, list, g); };
+  for (const q of twin) { q.g = new THREE.Group(); G.add(q.g); many(new THREE.BoxGeometry(1.8, .9, .05).translate(0, 1.15, 0), chev(q.out), q.put, q.g); poles(q.put, q.g); }
+  const show = d => { for (const q of twin) { const a = ((q.s - d) % C.L + C.L) % C.L; q.g.visible = a < 170 || a > C.L - 25; } }; show(0);
   for (const d of [1, -1]) many(new THREE.BoxGeometry(1.8, .9, .05).translate(0, 1.15, 0), chev(d), at[d]);
-  for (const x of [-.7, .7]) many(new THREE.BoxGeometry(.06, .75, .06).translate(x, .37, -.02), white, [...at[1], ...at[-1]]);
-  return { G, free: () => own.forEach(o => o.dispose()) };
+  poles([...at[1], ...at[-1]]);
+  return { G, show, free: () => own.forEach(o => o.dispose()) };
 }
 
 /* ---------- lomba ---------- */
@@ -233,7 +246,7 @@ export class Race {
     for (const p of this.parts.values()) {
       const r = this.rideOf(p); if (!r) { p.left = true; continue; } p.left = false; const was = p.d, ok = track(C, p, r.x, r.z, p.me || p.buddy ? 13 : 30);
       if (!ok && !p.me) {                                                // pemain lain sempat tidak terlihat: cari lagi di seluruh lintasan
-        if ((p.lost = (p.lost || 0) + dt) > 2) { const q = { d: p.d }; if (track(C, q, r.x, r.z, C.n >> 1)) p.d = q.d; p.lost = 0; }
+        if ((p.lost = (p.lost || 0) + dt) > 2) { const q = { d: p.d }; if (track(C, q, r.x, r.z, Math.min(150, C.n >> 1)) || track(C, q, r.x, r.z, C.n >> 1)) p.d = q.d; p.lost = 0; }
       } else p.lost = 0;
       if (this.state !== 'go') continue;
       if ((p.me || p.buddy) && p.fin == null && p.d >= this.n * C.L) { p.fin = this.t - (p.d - this.n * C.L) / Math.max(1, r.v); this.finish(p); }
@@ -250,7 +263,7 @@ export class Race {
       else if (me?.fin != null && !me.sure) net.race({ a: 'f', id: this.id, s: me.fin });
     }
     if (this.closed && (!net || net.host) && ![...this.parts.values()].some(p => !p.bot && p.fin == null && !p.left)) this.stop(true);
-    if ((this.hudT = (this.hudT || 0) - dt) <= 0) { this.hudT = .1; this.hud(); }
+    if ((this.hudT = (this.hudT || 0) - dt) <= 0) { this.hudT = .1; this.hud(); if (me) this.props?.show(me.d); }
   }
 
   lap(s) {

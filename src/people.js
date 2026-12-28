@@ -70,7 +70,7 @@ export class People {
 
   /* ---------- jalur jalan kaki ---------- */
   buildPaths(map) {
-    const big = map.roads.filter(r => ['trunk', 'primary', 'primary_link', 'secondary', 'tertiary'].includes(r.t)), onBig = this.world.buildRoadDist({ roads: big }), col = this.world.colliders;
+    const big = map.roads.filter(r => ['trunk', 'primary', 'primary_link', 'secondary', 'tertiary'].includes(r.t)), onBig = this.world.buildRoadDist({ roads: big, aprons: map.aprons }), col = this.world.colliders;
     const free = (x, z) => {
       if (onBig(x, z) < .35 || !inArea(map.area, x, z, 12)) return false;
       for (const c of col.near(x, z)) {
