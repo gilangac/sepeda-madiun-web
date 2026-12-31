@@ -588,7 +588,7 @@ export function buildKit(map, group, roadDist) {
         let placed = null;
         for (const dsh of [0, 3, -3, 6, -6]) {
           const ss = Math.min(L, Math.max(0, s + dsh)), x = ax + ux * ss + nx * off, z = az + uz * ss + nz * off;
-          if (Math.hypot(x, z) < map.area.r && free(x, z, -1, .25)) { placed = [x, z, Math.atan2(nz, nx)]; break; }
+          if (Math.hypot(x, z) < map.area.r && free(x, z, -1, .25) && !(map.noPole || []).some(p => pointInPoly(x, z, p))) { placed = [x, z, Math.atan2(nz, nx)]; break; }
         }
         if (placed) {
           const [x, z, a] = placed, cx = Math.cos(a), cz = Math.sin(a);

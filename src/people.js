@@ -1,3 +1,5 @@
+import { bumpAt } from './bumps.js';
+import { plateAt } from './pelataran.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { loadGLTF } from './gltf.js';
@@ -221,7 +223,7 @@ export class People {
       if (!p.on || Math.hypot(p.wx - cam.x, p.wz - cam.z) > this.far * 1.2) { for (const q of this.sets) q.m.setMatrixAt(p.i, O); continue; }
       sc.setScalar(s);
       let f = 0; if (p.down) { const q = p.down, e = t => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); }; f = e(q.t / .45) * (1 - e((q.t - q.lie) / 1.4)); }
-      B.makeRotationY(p.h).setPosition(p.wx, .03 + .12 * f, p.wz);
+      B.makeRotationY(p.h).setPosition(p.wx, .03 + .12 * f + (p.z ? bumpAt(this.world.bumps, p.wx, p.wz) : 0) + plateAt(this.world.bumps.plates, p.wx, p.wz), p.wz);
       if (f > 0) { const ax = V(p.down.dz, 0, -p.down.dx).normalize(); T.makeRotationAxis(ax, f * 1.5); M.makeTranslation(-p.wx, 0, -p.wz); B.premultiply(M).premultiply(T).premultiply(M.makeTranslation(p.wx, 0, p.wz)); }
       const am = p.amp * (L.skirt ? .62 : 1), g = p.g * Math.PI * 2, fwd = V(1, 0, 0), st = .27 * s;
       const hip = V(0, (D.thigh + D.shin) * s * .975 + D.ankle_h * s - .012 * am * (1 + Math.cos(g * 2)), 0);

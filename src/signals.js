@@ -87,7 +87,7 @@ export function planSignals(map) {
     zebras.push(zebra(x, z, ux, uz, own ? own.w : 9, null)); break;
   }
   // penyeberangan lain dari peta, kecuali yang menempel pada lampu merah
-  for (const c of map.crossings || []) if (!zebras.some(z => Math.hypot(z.x - c.x, z.z - c.z) < (c.own ? 6 : 14))) zebras.push({ ...zebra(c.x, c.z, c.ux, c.uz, c.w, null), gold: c.gold });
+  for (const c of map.crossings || []) if (!zebras.some(z => Math.hypot(z.x - c.x, z.z - c.z) < (c.own ? 6 : 14))) zebras.push({ ...zebra(c.x, c.z, c.ux, c.uz, c.w, null), gold: c.gold, table: c.table, bare: c.bare });
   return { list, zebras };
 }
 
@@ -105,9 +105,9 @@ export function phaseAt(s, t) {
 export function buildSignals({ list, zebras }) {
   const g = new THREE.Group(), paint = new GeoBuf(true), WHITE = { r: 1, g: 1, b: 1 }, GOLD = { r: .95, g: .5, b: .06 };
   const quad = (o, s0, s1, t0, t1, y, c = WHITE) => { const P = (s, t) => [o.x + o.ux * s - o.uz * t, y, o.z + o.uz * s + o.ux * t]; paint.face([P(s0, t0), P(s1, t0), P(s1, t1), P(s0, t1)], [0, 1, 0], [[0, 0], [1, 0], [1, 1], [0, 1]], c); };
-  for (const z of zebras) { const n = Math.floor((z.w - .5) / .9), w0 = -(n * .9 - .45) / 2; for (let i = 0; i < n; i++) for (const [a, b, c] of z.gold ? [[-ZW / 2, -.45], [-.45, .45, GOLD], [.45, ZW / 2]] : [[-(z.zw || ZW) / 2, (z.zw || ZW) / 2]]) quad(z, a, b, w0 + i * .9, w0 + i * .9 + .45, .056, c); }      // penyeberangan Jl. Pahlawan: tengahnya kuning
+  for (const z of zebras) { if (z.table) continue; const n = Math.floor((z.w - .5) / .9), w0 = -(n * .9 - .45) / 2; for (let i = 0; i < n; i++) for (const [a, b, c] of z.gold ? [[-ZW / 2, -.45], [-.45, .45, GOLD], [.45, ZW / 2]] : [[-(z.zw || ZW) / 2, (z.zw || ZW) / 2]]) quad(z, a, b, w0 + i * .9, w0 + i * .9 + .45, .056, c); }      // penyeberangan Jl. Pahlawan: tengahnya kuning
   for (const s of list) quad(s, -.15, .15, -s.w / 2 + .25, s.two ? -.1 : s.w / 2 - .25, .056);     // garis berhenti
-  for (const z of zebras) if (!z.sig) for (const k of [-1, 1]) quad(z, k * 2.1 - .1, k * 2.1 + .1, -z.w / 2 + .25, z.w / 2 - .25, .056);
+  for (const z of zebras) if (!z.sig && !z.bare) for (const k of z.table ? [-1.62] : [-1, 1]) quad(z, k * 2.1 - .1, k * 2.1 + .1, -z.w / 2 + .25, z.w / 2 - .25, .056);
   if (paint.i.length) { const m = new THREE.Mesh(paint.build(), new THREE.MeshStandardMaterial({ color: 0xf2f2ee, vertexColors: true, roughness: .55 })); m.receiveShadow = true; g.add(m); }
 
   // sumbu lokal: +Z menghadap pengendara yang datang, +X ke kanan jalan dilihat dari pengendara

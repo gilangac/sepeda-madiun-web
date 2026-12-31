@@ -1,3 +1,4 @@
+import { bumpAhead } from './bumps.js';
 import * as THREE from 'three';
 import { separate } from './group.js';
 
@@ -287,8 +288,7 @@ export class Race {
       r.ground(dt, colliders.bumps); if (r.walk) r.walk = false;
       if (r.falling) { r.stepRush(dt, 0); b.pedal = false; b.whT = 0; b.sync(dt, r.stepFall(dt, colliders, radius).wheelW); continue; }
       if (r.v > 3 && !r.hopping) for (const o of colliders.bumps || []) {   // polisi tidur dilompati
-        const dx = o.x - r.x, dz = o.z - r.z, a = dx * Math.cos(r.h) - dz * Math.sin(r.h);
-        if (a > 0 && a < r.v * .38 && Math.hypot(dx, dz) < o.hw + 4 && b.bumpSeen !== o) { b.bumpSeen = o; r.hop(1); }
+        if (b.bumpSeen !== o && bumpAhead(r, o)) { b.bumpSeen = o; r.hop(1); }
       }
       b.whT = Math.max(0, b.whT - dt); r.stepHop(dt, b.whT > 0);
       const go = this.state === 'go' && this.t > p.wait, done = p.fin != null, q = C.at(p.d);

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { TAU, canvasTex, rng, noise, GeoBuf, ribbon, disc, polyFill, chunkify, inArea, clampArea } from './geo.js';
+import { TAU, canvasTex, rng, noise, GeoBuf, ribbon, disc, polyFill, chunkify, inArea, clampArea, pointInPoly } from './geo.js';
 import { buildKit } from './kit.js';
 import { placeBumps, buildBumps } from './bumps.js';
 import { buildRoute } from './route.js';
@@ -67,6 +67,7 @@ export function buildWorld(map, scene, renderer, opt = {}) {
   const grass = new GeoBuf(), water = new GeoBuf(), paved = new GeoBuf();
   for (const a of map.areas) {
     if (a.t === 'grass' || a.t === 'wood' || a.t === 'pitch') polyFill(grass, a.p, .012, 1 / 10);
+    else if (a.t === 'asphalt') continue;
     else if (a.t === 'water') polyFill(water, a.p, .03, 1 / 10);
     else polyFill(paved, a.p, .01, 1 / 6);
   }
@@ -81,6 +82,7 @@ export function buildWorld(map, scene, renderer, opt = {}) {
 
   // jalan
   const asphalt = new GeoBuf(), pave = new GeoBuf(), dirt = new GeoBuf(), walk = new GeoBuf(), mark = new GeoBuf(), mYellow = new GeoBuf();
+  for (const a of map.areas) if (a.t === 'asphalt') polyFill(asphalt, a.p, .024, 1 / 7);      // halaman beraspal
   const sorted = [...map.roads, ...(map.aprons || [])].sort((a, b) => a.r - b.r);     // aprons: aspal pelebaran simpang, bukan jalur kendaraan
   for (const r of sorted) {
     const y = .02 + r.r * .004;
@@ -156,7 +158,7 @@ export function buildWorld(map, scene, renderer, opt = {}) {
 
   // lampu jalan & lampu lalu lintas
   group.add(buildLamps(map.lamps));
-  const bumps = placeBumps(map); group.add(buildBumps(bumps));
+  const bumps = placeBumps(map); bumps.plates = map.plates; group.add(buildBumps(bumps, mats.asphalt));
   chunkify(group, opt.chunk || 128);
   // hiasan hidup di sekitar pemain
   const park = map.areas.filter(a => a.t === 'grass').sort((a, b) => b.p.length - a.p.length)[0];
@@ -184,6 +186,7 @@ function buildKerbs(map, group, roadDist, zebras, look) {
         const s = (k + .5) * st, nx = -uz * sg, nz = ux * sg, o = r.w / 2, x = ax + ux * s + nx * o, z = az + uz * s + nz * o;
         if (!inArea(map.area, x, z) || roadDist(x + nx * .3, z + nz * .3) < .22) continue;
         if (zebras.some(q => Math.hypot(q.a[0] - x, q.a[1] - z) < 1.9 || Math.hypot(q.b[0] - x, q.b[1] - z) < 1.9)) continue;
+        if ((map.plates || []).some(q => Math.hypot(x - q.p[8], z - q.p[9]) < 3.2 || pointInPoly(x + nx * .3, z + nz * .3, q.p))) continue;      // pelataran punya kanstin sendiri
         const h = st / 2, c = look?.rainbow(x, z) ? RB[k % 6] : k % 2 ? r.yk || look?.yellow(x, z) ? Y : W : K, P = (t, d, y) => [x + ux * t + nx * d, y, z + uz * t + nz * d], uv = [[0, 0], [1, 0], [1, 1], [0, 1]];
         b.face([P(-h, 0, 0), P(h, 0, 0), P(h, .03, H), P(-h, .03, H)], [-nx, .15, -nz], uv, c);
         b.face([P(-h, .03, H), P(h, .03, H), P(h, D, H), P(-h, D, H)], [0, 1, 0], uv, c);

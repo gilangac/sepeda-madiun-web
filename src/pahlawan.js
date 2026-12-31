@@ -1,3 +1,6 @@
+import { buildBalaikota, YARD } from './balaikota.js';
+import { prepBarat, buildBarat } from './barat.js';
+import { PLAT, planPelataran, plateAt, buildPelataran } from './pelataran.js';
 import * as THREE from 'three';
 import { TAU, canvasTex, rng, noise, GeoBuf, polyFill, pointInPoly } from './geo.js';
 import { wetRoad, weather } from './surface.js';
@@ -22,7 +25,7 @@ const AT = {
   train: [449, -433.6],       // KIRA dekat Merlion (foto)
   tv: [387, -611],            // OSM  videotron; tiangnya digeser ke tepi jalan
   zero: [287.2, 146.4],       // OSM  Tugu 0 km, di tengah persimpangan (foto)
-  gate: -592, jpo: -222,      // FOTO gapura ujung utara dan jembatan penyeberangan: z di as jalan
+  gate: -592, jpo: -258,      // FOTO gapura ujung utara dan jembatan penyeberangan: z di as jalan
   pots: [-398, -301, -207],   // FOTO pulau tanaman bata di tengah jalan
   tower: [364, -210],         // FOTO menara telekomunikasi di belakang kios
 };
@@ -68,6 +71,7 @@ export function prepPahlawan(map) {
   // pelataran
   for (const a of map.areas) if (a.n === 'Pahlawan Street Center') a.t = 'paved';
   map.areas.push({ t: 'paved', p: PLAZA });
+  if (B.hall) for (const p of YARD) map.areas.push({ t: 'asphalt', p });
   // rumput tidak tumbuh di kali
   const canal = canalOf(map); if (canal) for (let i = 0; i < canal.length - 2; i += 2) { const L = Math.hypot(canal[i + 2] - canal[i], canal[i + 3] - canal[i + 1]) || 1, x = (canal[i + 3] - canal[i + 1]) / L * 1.9, z = -(canal[i + 2] - canal[i]) / L * 1.9; map.areas.push({ t: 'paved', p: [canal[i] + x, canal[i + 1] + z, canal[i + 2] + x, canal[i + 3] + z, canal[i + 2] - x, canal[i + 3] - z, canal[i] - x, canal[i + 1] - z] }); }
   const psc = map.areas.find(a => a.n === 'Pahlawan Street Center')?.p;
@@ -86,7 +90,19 @@ export function prepPahlawan(map) {
     let best = null; for (let i = 0; i < axis.length - 2; i += 2) { const d = segD(x, z, axis.slice(i, i + 4)); if (!best || d < best[0]) best = [d, i]; }
     const i = best[1], dx = axis[i + 2] - axis[i], dz = axis[i + 3] - axis[i + 1], L = Math.hypot(dx, dz); return { x, z, ux: dx / L, uz: dz / L, w: HALF * 2, gold: 1 };
   });
-  return { axis, B, psc, sud: prepSudirman(map) };
+  // FOTO: polisi tidur karet kuning-hitam di sisi datang zebra depan Liberty/Ka'bah dan di mulut Jl. Perintis Kemerdekaan
+  // (dengan zebra putih di belakangnya); zebra depan Plaza Madiun ditinggikan, putih polos, berpanah kuning
+  const mall = map.crossings[1], kab = map.crossings[3], yOf = r => .02 + r.r * .004, hump = (c, s, w, y, o) => ({ x: c.x + c.ux * s, z: c.z + c.uz * s, ux: c.ux, uz: c.uz, hw: w / 2 - .15, y, ...o });
+  mall.gold = 0; mall.table = 1; map.humps = [hump(kab, -1.6, HALF * 2, yOf(main[0]), { rubber: 1 }), hump(mall, 0, HALF * 2, yOf(main[0]), { table: 1 })];
+  const side = map.roads.find(r => r.n === 'Jalan Perintis Kemerdekaan' && Math.hypot(r.p[0] - 367.82, r.p[1] + 466.03) < 1);
+  if (side) {
+    const dx = side.p[2] - side.p[0], dz = side.p[3] - side.p[1], L = Math.hypot(dx, dz), c = { x: side.p[0] + dx / L * 13, z: side.p[1] + dz / L * 13, ux: dx / L, uz: dz / L, w: side.w, bare: 1 };
+    map.crossings.push(c); map.humps.push(hump(c, -3.5, side.w, yOf(side), { rubber: 1 }));
+  }
+  const barat = prepBarat(map);
+  const plate = planPelataran(map); if (plate) map.plates = [plate];
+  map.noPole = [...(plate ? [plate.p] : []), ...(B.hall ? YARD : []), ...(barat ? barat.yards : [])];      // menurut foto tidak ada tiang listrik di pelataran dan halaman Balai Kota
+  return { axis, B, psc, plate, barat, sud: prepSudirman(map) };
 }
 
 /* ---------- gambar bersama ---------- */
@@ -269,7 +285,7 @@ export function buildPahlawan(map, group, plan, { lite, roadDist, extra: have = 
   const st = z => { const { pts, N } = plan; let k = 0; pts.forEach((p, i) => { if (Math.abs(p[1] - z) < Math.abs(pts[k][1] - z)) k = i; }); const [x, y] = pts[k], [nx, nz] = N[k], q = Math.sign(-nx) || 1, w = [nx * q, nz * q]; return (s, d) => [x + w[1] * s + w[0] * d, y + (-w[0]) * s + w[1] * d]; };
   const FG = st(AT.gate), FJ = st(AT.jpo);
   // tempat yang dipakai bangunan di bagian bawah; perabot jalan tidak diletakkan di sini
-  const used = [[...AT.liberty, 6], [380.6, -439, 4.5], [380.4, -455.4, 3], [353, -455.5, 20], [...AT.tower, 6]]; for (const e of [-1, 1]) { used.push([...FG(-1.5, e * 9), 6], [...FJ(0, e * 7), 3], [...FJ(6, e * 9.6), 6], [...st(-198)(0, e * 11), 5]); }
+  const used = [[...AT.liberty, 6], [380.6, -439, 4.5], [380.4, -455.4, 3], [353, -455.5, 20], [...AT.tower, 6]]; for (const e of [-1, 1]) { used.push([...FG(-1.5, e * 9), 6], [...FJ(0, e * 7), 3], [...FJ(5, e * 9.4), 6.5], [...st(-198)(0, e * 11), 5]); }
 
   // muka gedung dari titik A ke D; u sepanjang muka, v ke luar menjauhi titik mid
   const facade = (A, D, mid) => {
@@ -327,7 +343,7 @@ export function buildPahlawan(map, group, plan, { lite, roadDist, extra: have = 
     const m4 = new THREE.Matrix4(), hue = new THREE.Color();
     for (const [k, sh, mat, cast] of [['arch', arch, matte, true], ['pot', pot, matte, false], ['guard', guard, matte, false], ['lamp', lamp, matte, true], ['ball', ball, gloss, false], ['bench', bench, matte, true], ['bin', bin, matte, false]]) {
       const geo = sh.build(), sets = new Map(); for (const q of put[k]) { const c = q[3] ? 'S' + Math.floor(q[0] / 130) : Math.floor((q[1] + 640) / 200); if (!sets.has(c)) sets.set(c, []); sets.get(c).push(q); }
-      for (const list of sets.values()) { const im = new THREE.InstancedMesh(geo, mat, list.length); list.forEach(([x, z, a, , own], i) => { m4.makeRotationY(-a); m4.setPosition(x, .03, z); im.setMatrixAt(i, m4); if (k === 'ball') { const c = own ? rgb(own) : tone(z); im.setColorAt(i, hue.setRGB(c.r, c.g, c.b)); } }); im.castShadow = cast; im.receiveShadow = true; im.computeBoundingSphere(); const c = im.boundingSphere, g = new THREE.Group(); g.add(im); group.add(g); sectors.push({ g, x: c.center.x, z: c.center.z, rad: 100, near: lite ? 110 : 230 }); }
+      for (const list of sets.values()) { const im = new THREE.InstancedMesh(geo, mat, list.length); list.forEach(([x, z, a, , own], i) => { m4.makeRotationY(-a); m4.setPosition(x, .03 + plateAt(map.plates, x, z), z); im.setMatrixAt(i, m4); if (k === 'ball') { const c = own ? rgb(own) : tone(z); im.setColorAt(i, hue.setRGB(c.r, c.g, c.b)); } }); im.castShadow = cast; im.receiveShadow = true; im.computeBoundingSphere(); const c = im.boundingSphere, g = new THREE.Group(); g.add(im); group.add(g); sectors.push({ g, x: c.center.x, z: c.center.z, rad: 100, near: lite ? 110 : 230 }); }
     }
     plan.count = Object.fromEntries(Object.entries(put).map(([k, v]) => [k, v.length]));
   }
@@ -335,13 +351,16 @@ export function buildPahlawan(map, group, plan, { lite, roadDist, extra: have = 
   /* ===== Pahlawan Street Center: Merlion, Liberty, kereta cepat ===== */
   {
     const S = sector(425, -440, 60), s = new Shape(), g = new Shape(), fl = new GeoBuf(true);
-    if (psc) polyFill(fl, psc, .02, 1 / 9); S.add(fl, floor(triT), false);
+    const triM = floor(triT);
+    if (psc) polyFill(fl, plan.plate ? [420, -424.3, 421.7, -417.2, 418.7, -407.9, 413.3, -391.7, 384.7, -309, 393.9, -305.9, 424.4, -388.4, 435.4, -424.3] : psc, .02, 1 / 9);
+    if (!plan.plate) S.add(fl, triM, false); else { sector(405, -365, 70).add(fl, triM, false); S.g.position.y = PLAT; buildPelataran(map, { ...kit, matte, st, walkM: plan.walkM, triM }, plan.plate, sector(425, -440, 60)); }
     // Merlion, 7 m, menyemburkan air ke kolam
     const [mx, mz] = AT.merlion, A = Math.PI * .86, f = frame(mx, mz, A), F = (u, y, v) => { const p = f(u, v); return [p[0], y, p[1]]; }, white = rgb('#f4f5f3'), shade = rgb('#dfe3e3');
     s.turn(mx, mz, [[3.5, 0], [3.5, .75], [3.65, .78], [3.65, .9], [3.3, .9], [3.3, .6]], seg(28), rgb('#1f2023'));
     g.turn(mx, mz, [[3.32, .72], [0, .73]], seg(24), rgb('#4d8a94'));
-    s.turn(mx, mz, [[1.9, .6], [1.8, 1], [1.25, 1.5], [.7, 1.75]], seg(18), k => k % 2 ? rgb('#2a6fb4') : rgb('#eef4f7'));
-    for (let k = 0; k < 9; k++) { const a = k * TAU / 9, c = Math.cos(a), q = Math.sin(a); s.limb([mx + c * 1.85, .8, mz + q * 1.85], [mx + c * 1.45, 1.5, mz + q * 1.45], .2, .1, 6, white); s.ball([mx + c * 1.35, 1.52, mz + q * 1.35], .14, 6, 5, white); }
+    // alas bergelombang biru-putih dan motif ombak di dinding kolam (foto)
+    { const B1 = rgb('#1f5fb4'), B2 = rgb('#eef4f7'), n = seg(40), H = t => .95 + 1.15 * Math.cos(t * Math.PI / 2) ** 1.2; for (let k = 0; k < 14; k++) { const a = k / 14, b = (k + 1) / 14; s.turn(mx, mz, [[3.05 * (1 - a), H(1 - a)], [3.05 * (1 - b), H(1 - b)]], n, k % 2 ? B2 : B1); }
+      for (const [c, y, q] of [['#2f7fd0', .3, 0], ['#d9a52e', .45, 1.3], ['#3a9a5c', .58, 2.6]]) { const col = rgb(c), W2 = t => y + .09 * Math.sin(t * 7 + q); for (let k = 0; k < 56; k++) { const a = k * TAU / 56, b = (k + 1) * TAU / 56, P = (t, y) => [mx + Math.cos(t) * 3.515, y, mz + Math.sin(t) * 3.515]; s.flat([P(a, W2(a)), P(b, W2(b)), P(b, W2(b) + .07), P(a, W2(a) + .07)], [Math.cos(a + .05), 0, Math.sin(a + .05)], col); } } }
     loft(s, f, [[-.5, 1.4, 0, .5, .62], [-.35, 1.9, 0, .74, .8], [-.05, 2.6, 0, .84, .88], [.12, 3.3, 0, .82, .86], [.12, 4, 0, .76, .82], [.05, 4.7, 0, .74, .82], [0, 5.2, 0, .72, .8]], seg(18), white, { k: 'P_SCALE', rep: 3, vRep: 3 });
     loft(s, f, [[0, 4.7, 0, .84, .92], [.02, 5.3, 0, 1, 1.06], [0, 5.9, 0, .98, 1.02], [-.06, 6.5, 0, .78, .82], [-.1, 6.9, 0, .4, .44], [-.1, 7, 0, .02, .02]], seg(20), (i, j) => j % 2 ? white : shade, { mod: (t, i) => 1 + .07 * Math.cos(t * 9 + i * 1.6) });     // surai
     loft(s, f, [[.62, 5.15, 0, .3, .42], [.8, 5.45, 0, .46, .52], [.82, 5.85, 0, .5, .56], [.72, 6.25, 0, .44, .52], [.55, 6.6, 0, .24, .36], [.5, 6.7, 0, .02, .02]], seg(14), white);           // wajah
@@ -349,7 +368,8 @@ export function buildPahlawan(map, group, plan, { lite, roadDist, extra: have = 
     for (const q of [-1, 1]) { s.ball(F(1.17, 5.98, q * .24), .085, 6, 5, rgb('#40464a')); s.limb(F(1.12, 6.12, q * .08), F(1.02, 6.2, q * .42), .07, .05, 5, white, true); s.ball(F(.25, 6.68, q * .62), .2, 6, 5, white); s.limb(F(.1, 3.7, q * .8), F(-.35, 3, q * 1.05), .2, .04, 6, shade, true); }
     let prev = F(1.4, 5.38, 0); for (let k = 1; k <= 8; k++) { const t = k / 8, p = F(1.4 + t * 1.55, 5.38 + t * .55 - t * t * 5.2, 0); g.limb(prev, p, .07 + t * .05, .08 + t * .06, 5, rgb('#e3f1f7')); prev = p; }
     circle(mx, mz, 3.6);
-    for (let k = 0; k < 12; k++) { const a = k * TAU / 12 + TAU / 24, b = a + TAU / 12, R = 5.4; fence(s, [mx + Math.cos(a) * R, mz + Math.sin(a) * R], [mx + Math.cos(b) * R, mz + Math.sin(b) * R]); }
+    for (let k = 0; k < 12; k++) { const a = k * TAU / 12 + TAU / 24, b = a + TAU / 12, R = 5.4; fence(s, [mx + Math.cos(a) * R, mz + Math.sin(a) * R], [mx + Math.cos(b) * R, mz + Math.sin(b) * R]);
+      if (!lite) for (const [t, q] of [[.3, 1], [.7, -1]]) { let o = null; const x = mx + (Math.cos(a) * (1 - t) + Math.cos(b) * t) * R, z = mz + (Math.sin(a) * (1 - t) + Math.sin(b) * t) * R, e = [-Math.sin(a + TAU / 24) * q, Math.cos(a + TAU / 24) * q]; for (let i = 0; i <= 12; i++) { const w = i * .62, d = .3 * (1 - i / 15), c = [x + e[0] * Math.cos(w) * d, 1.38 + Math.sin(w) * d, z + e[1] * Math.cos(w) * d]; if (o) s.limb(o, c, .022, .022, 4, gold); o = c; } } }
     // patung Liberty, 16,75 m bersama alasnya
     {
       const [x, z] = AT.liberty, L0 = frame(x, z, Math.PI + .13), f = (u, v) => L0(u, -v), F = (u, y, v) => { const p = f(u, v); return [p[0], y, p[1]]; }, mint = rgb('#7fbfa9'), mintD = rgb('#69a893'), tan = rgb('#a35a38'), n4 = [[1, 0], [0, 1], [-1, 0], [0, -1]];
@@ -367,7 +387,7 @@ export function buildPahlawan(map, group, plan, { lite, roadDist, extra: have = 
       s.limb(F(0, 11.9, .64), F(.18, 10.9, .98), .23, .2, 8, mint, true); s.limb(F(.18, 10.9, .98), F(.62, 11, .92), .17, .12, 8, mint, true); const t0 = f(.62, .98); s.bx(frame(t0[0], t0[1], Math.PI + .13 - .25), -.34, .34, -.08, .08, 10.55, 11.95, mintD, true);
       poly(quad(f, -3.6, 3.6, -3.6, 3.6));
       // layar LED di selatannya dan batu besar di utaranya
-      const q = frame(380.6, -439, Math.PI + .13); s.bx(q, -.9, .9, -2.9, 2.9, 2.5, 6, dark, true); g.panel(q(.92, 2.8), q(.92, -2.8), 2.6, 5.9, nrm(q, 1, 0), 'W', rgb('#17191c')); for (const v of [-2.3, 0, 2.3]) s.bx(q, -.2, .2, v - .2, v + .2, 0, 2.5, iron); s.bx(q, -.75, -.55, -2.9, 2.9, 0, 2.1, rgb('#a8512f')); poly(quad(q, -.8, .4, -2.9, 2.9));
+      const q = frame(380.6, -439, Math.PI + .13); s.bx(q, -.9, .9, -2.9, 2.9, 2.5, 6, dark, true); g.panel(q(.92, 2.8), q(.92, -2.8), 2.6, 5.9, nrm(q, 1, 0), 'W', rgb('#17191c')); for (const v of [-2.3, 0, 2.3]) s.bx(q, -.2, .2, v - .2, v + .2, 0, 2.5, iron); s.bx(q, -.75, -.55, -2.9, 2.9, 0, 2.1, rgb('#a8512f')); poly(quad(q, -.8, .4, -2.9, 2.9)); { const n = nrm(q, 1, 0); for (const [c, y, h] of [['#1c3f8f', .25, 0], ['#d9a52e', .55, 1.4], ['#2f8fc4', .85, 2.6], ['#d9a52e', 1.2, .6], ['#1c3f8f', 1.5, 2]]) for (let k = 0; k < 20; k++) { const v0 = 2.5 - k * .25, W2 = v => y + .16 * Math.sin(v * 2.1 + h), P = (v, y) => { const p = q(-.53, v); return [p[0], y, p[1]]; }; s.flat([P(v0, W2(v0)), P(v0 - .25, W2(v0 - .25)), P(v0 - .25, W2(v0 - .25) + .17), P(v0, W2(v0) + .17)], [n[0], 0, n[1]], rgb(c)); } }
       s.turn(380.4, -455.4, [[1.7, 0], [1.6, .4], [0, .45]], seg(12), rgb('#6d5440')); s.ball([380.4, 1.1, -455.4], .95, seg(9), 6, rgb('#a39a8b'), null, 1.15); circle(380.4, -455.4, 1.7);
     }
     // kereta cepat tiruan: badan putih, garis biru, moncong panjang
@@ -500,17 +520,9 @@ export function buildPahlawan(map, group, plan, { lite, roadDist, extra: have = 
     S.add(s, matte); S.add(g, gloss, false); S.add(c, cloth); S.add(lat, lattice); S.add(ink, huruf.m, false);
   }
 
-  /* ===== Balai Kota: dinding putih, atap genteng jingga, menara di sisi barat ===== */
-  if (B.hall) {
-    const S = sector(438, -487, 45), s = new Shape(), rf = new GeoBuf(true), f = frame(410.6, -466.6, .1362), H = 4.8, tile = rgb('#d0622a'), white = rgb('#f5f3ec');
-    walls(s, B.hall.p, 0, H, 'P_OFFW', 8, white); s.prism(B.hall.p, H - .02, H, white, rgb('#a9a59c'));
-    for (const [a, b, c, d, y] of [[-1, 55.6, -13, 1.1, 8.6], [-8, 6, -36, -8.5, 8.4], [-1, 44, -50.4, -38, 8.3], [43, 55.6, -44.4, -11, 8.4], [14, 32, -39, -12, 8]]) hipOn(rf, f, a, b, c, d, H - .15, y, tile);
-    // menara pandang berjam
-    const tf = (u, v) => f(u + 3, v - 15), n4 = [[1, 0], [0, 1], [-1, 0], [0, -1]]; s.bx(tf, -2.4, 2.4, -2.4, 2.4, 0, 15, white); s.bx(tf, -2.9, 2.9, -2.9, 2.9, 15, 15.3, white, true); s.bx(tf, -2.1, 2.1, -2.1, 2.1, 15.3, 17.4, rgb('#4a5358')); for (const [a, b] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) s.bx(tf, ...[a * 1.8, a * 2.3].sort((p, q) => p - q), ...[b * 1.8, b * 2.3].sort((p, q) => p - q), 15.3, 17.4, white); s.bx(tf, -3.1, 3.1, -3.1, 3.1, 17.4, 17.75, white, true); s.bx(tf, -1.5, 1.5, -1.5, 1.5, 17.75, 18.9, white); s.bx(tf, -1.8, 1.8, -1.8, 1.8, 18.9, 19.1, white, true); { const p = tf(0, 0); s.limb([p[0], 19.1, p[1]], [p[0], 21.5, p[1]], .05, .03, 4, iron); }
-    n4.forEach(n => { const m = nrm(tf, ...n), q = (h, e) => tf(n[0] * h + n[1] * e, n[1] * h - n[0] * e); s.panel(q(2.42, .9), q(2.42, -.9), 12.6, 14.4, m, 'P_CLOCK'); s.panel(q(2.42, 1.3), q(2.42, -1.3), 7.9, 11.9, m, 'W', rgb('#c4262c')); for (const y of [5.2]) s.panel(q(2.42, .4), q(2.42, -.4), y, y + 1.4, m, 'W', rgb('#3d4b53')); });
-    { const q = (a, d) => st(-489)(a, -d); for (const a of [-14, -7, 7, 14]) { const p = q(a, 13.5); if (roadDist(...p) > 1.2 && !pointInPoly(...p, B.hall.p)) map.trees.push([...p, .7 + .1 * r(), 0]); } for (const [a, b] of [[-17, -3], [3, 17]]) for (let u = a; u < b; u += 1.75) { const p = q(u + .87, 11.6); if (roadDist(...p) < 1) continue; s.bx(q, u, u + 1.75, 11.2, 12, 0, .3, rgb('#9c4f33')); for (let k = 0; k < 4; k++) { const c = q(u + .22 + k * .44, 11.6); s.ball([c[0], .5, c[1]], .3, 6, 4, [rgb('#4d7a30'), rgb('#d9478a'), rgb('#5f8c3a'), rgb('#e9b8cf')][k]); } poly(quad(q, u, u + 1.75, 11.2, 12)); } }
-    board(s, 5, frame(...f(27, 3.2), Math.PI / 2 * -1 + .1362 + Math.PI), 7, .7, undefined, false); S.add(s, matte); S.add(rf, roofM); poly(B.hall.p);
-  }
+  /* ===== Balai Kota: gedung, menara, halaman dan pagar ada di balaikota.js ===== */
+  if (B.hall) buildBalaikota(map, { ...kit, walls, hipOn, matte, roofM }, B.hall.p);
+  if (plan.barat) buildBarat(map, { ...kit, walls, hipOn, matte, roofM }, plan.barat);
   // dinding bergambar mengelilingi denah
   function walls(s, p, y0, y1, k, w, c) {
     const n = p.length / 2; let ar = 0; for (let i = 0; i < n; i++) { const j = (i + 1) % n; ar += p[i * 2] * p[j * 2 + 1] - p[j * 2] * p[i * 2 + 1]; }
@@ -613,7 +625,7 @@ export function buildPahlawan(map, group, plan, { lite, roadDist, extra: have = 
     // median bergentong menjelang Tugu 0 km
     { const f = st(116), o = f(0, 0), S = sector(o[0], o[1], 16), s = new Shape(), b = new Shape(); s.bx(f, -8, 8, -.5, .5, 0, .2, rgb('#7a6a5c')); for (let k = 0; k < 16; k++) s.bx(f, -8 + k, -7 + k, -.53, .53, 0, .16, k % 2 ? rgb('#e0a81c') : dark); poly(quad(f, -8, 8, -.55, .55)); (map.noPass ||= []).push(f(-8, 0), o, f(8, 0));
       for (let k = 0; k < 5; k++) { const p = f(-6.6 + k * 3.2, 0); s.turn(p[0], p[1], [[.24, .2], [.3, .26], [.42, .7], [.36, 1.05], [.26, 1.2], [.36, 1.28], [0, 1.24]], seg(10), rgb('#6b3b27')); s.turn(p[0], p[1], [[.4, .62], [.44, .7], [.41, .8]], seg(10), gold); for (let i = 0; i < 6; i++) s.ball([p[0] + Math.cos(i * 1.2) * .22, 1.45 + (i % 3) * .22, p[1] + Math.sin(i * 1.2) * .22], .22, 5, 4, i % 2 ? rgb('#5f8c3a') : rgb('#8fae55')); if (k < 4) { const c = f(-5 + k * 3.2, 0); s.ball([c[0], .46, c[1]], .27, seg(9), 6, gold); } }
-      const q = zebras.find(q => Math.hypot(q.x - o[0], q.z - o[1]) < 24 && Math.abs(q.uz) > .8); if (q) { const z1 = q.z - 1.4 - .8 - .6; const h = st(z1); const P = (u, d) => { const t = h(u, d); return [t[0], Y - .001, t[1]]; }; b.flat([P(-5.4, -HALF + .5), P(-.4, -HALF + .5), P(-.4, HALF - .5), P(-5.4, HALF - .5)], up, rgb('#a5463c')); } S.add(s, matte); S.add(b, pm, false); }
+      const q = zebras.find(q => Math.hypot(q.x - o[0], q.z - o[1]) < 24 && Math.abs(q.uz) > .8); if (q) { const z1 = q.z - 1.4 - .8 - .6 - (q.table ? 1.3 : 0); const h = st(z1); const P = (u, d) => { const t = h(u, d); return [t[0], Y - .001, t[1]]; }; b.flat([P(-5.4, -HALF + .5), P(-.4, -HALF + .5), P(-.4, HALF - .5), P(-5.4, HALF - .5)], up, rgb('#a5463c')); } S.add(s, matte); S.add(b, pm, false); }
     // garis sepeda hijau di sisi timur, dengan kotak hijau berselang
     const { pts, N } = plan; for (let c0 = 0; c0 < pts.length - 1; c0 += 90) { const b = new Shape(), end = Math.min(pts.length - 1, c0 + 90), mid = pts[(c0 + end) >> 1]; for (let i = c0; i < end; i++) { const g = Math.sign(-N[i][0]) || 1, P = (k, d) => [pts[k][0] - N[k][0] * g * d, Y, pts[k][1] - N[k][1] * g * d], m = P(i, HALF); if (side(m[0], m[2]) < 1.2 || zebras.some(q => Math.hypot(q.x - m[0], q.z - m[2]) < 11)) continue; const D = HALF - 1.75; b.flat([P(i, D), P(i + 1, D), P(i + 1, D + .1), P(i, D + .1)], up, green); if (i % 32 === 6 || i % 32 === 7) b.flat([P(i, D + .1), P(i + 1, D + .1), P(i + 1, HALF - .5), P(i, HALF - .5)], up, green); } const S = sector(mid[0], mid[1], 100); S.add(b, pm, false); }
   }
@@ -644,14 +656,23 @@ export function buildPahlawan(map, group, plan, { lite, roadDist, extra: have = 
 
   /* ===== jembatan penyeberangan bervideotron, kios, menara telekomunikasi, tulisan I ♥ MADIUN, kotak telepon merah ===== */
   {
-    const o = FJ(0, 0), S = sector(o[0], o[1], 34), s = new Shape(), g = new Shape(), ink = new GeoBuf(true), ol = rgb('#b8913c'), olD = rgb('#8f6d28'), T0 = 5.6;
-    s.bx(FJ, -1.1, 1.1, -10.4, 10.4, T0, T0 + .3, olD, true); for (const a of [-1, 1]) { s.bx(FJ, a * 1.1 - .07, a * 1.1 + .07, -10.4, 10.4, T0, T0 + .75, ol, true); s.bx(FJ, a * 1.1 - .09, a * 1.1 + .09, -10.4, 10.4, T0 + 1.35, T0 + 1.55, ol, true); for (let k = 0; k <= 20; k++) { const p = FJ(a * 1.1, -10.4 + k * 1.04), q = FJ(a * 1.1, -10.4 + (k + (k % 2 ? 1 : -1) * .5) * 1.04); s.limb([p[0], T0 + .7, p[1]], [p[0], T0 + 1.4, p[1]], .035, .035, 4, olD); } }
-    for (const e of [-1, 1]) { for (const a of [-.9, .9]) { const p = FJ(a, e * 6.75); s.bx(FJ, a - .17, a + .17, e * 6.75 - .17, e * 6.75 + .17, 0, T0, ol); circle(p[0], p[1], .26); }
+    // FOTO: gawang kuning tua dari dua tiang kotak; lantai jembatan berpagar hitam menggantung di bawahnya, videotron berbingkai emas di tengah atas
+    const o = FJ(0, 0), S = sector(o[0], o[1], 34), s = new Shape(), g = new Shape(), ink = new GeoBuf(true), ol = rgb('#b98a2c'), olD = rgb('#8c6720'), T0 = 5.5, T1 = 8.6, blk = rgb('#1f2124'), green = rgb('#17382f'), P = (a, y, d) => { const p = FJ(a, d); return [p[0], y, p[1]]; };
+    s.bx(FJ, -.55, .55, -8.05, 8.05, T1, T1 + 1.35, ol, true); s.bx(FJ, -1, 1, -8.6, 8.6, T0, T0 + .16, blk, true); for (const a of [-1, 1]) { s.bx(FJ, a * 1 - .08, a * 1 + .08, -8.6, 8.6, T0 - .22, T0 + .24, ol, true); for (const y of [.72, 1.22]) s.bx(FJ, a - .025, a + .025, -8.6, 8.6, T0 + y, T0 + y + .05, blk, true); const m = lite ? 32 : 58; for (let k = 0; k <= m; k++) s.limb(P(a, T0 + .2, -8.6 + k * 17.2 / m), P(a, T0 + 1.24, -8.6 + k * 17.2 / m), .013, .013, 3, blk); }
+    for (let k = 0; k < 12; k++) for (const a of [-.45, .45]) s.limb(P(a, k % 2 ? T1 : T1 - .55, -7.2 + k * 1.2), P(a, k % 2 ? T1 - .55 : T1, -6 + k * 1.2), .035, .035, 4, blk); for (const a of [-.45, .45]) s.limb(P(a, T1 - .55, -7.2), P(a, T1 - .55, 7.2), .04, .04, 4, blk);
+    for (const e of [-1, 1]) {
+      const D = (a, b) => [e * a, e * b].sort((x, y) => x - y); s.bx(FJ, -.55, .55, ...D(7.25, 8.05), 0, T1, ol); s.bx(FJ, -.75, .75, ...D(7.1, 8.2), 0, .25, olD); poly(quad(FJ, -.7, .7, ...D(7.15, 8.15))); for (const a of [-.5, .5]) s.limb(P(a, T0 - 1.5, e * 7.3), P(a, T0 - .1, e * 5.6), .08, .08, 4, ol);
+      // papan bunga hijau tua membulat di sisi luar
+      const c = e * 9.35, w = .95, y1 = 6.9, arc = [[-w, .4], [w, .4]]; for (let k = 0; k <= 8; k++) { const t = k / 8 * Math.PI; arc.push([Math.cos(t) * w, y1 + Math.sin(t) * w]); } for (const a of [-1.24, -1.12]) s.flat(arc.map(([d, y]) => P(a, y, c + d)), nrm(FJ, a < -1.2 ? -1 : 1, 0).flatMap((v, i) => i ? [0, v] : [v]), green);
+      for (let k = 0; k < 7; k++) { const d = (k % 2 ? .45 : -.4) + (k % 3) * .08, y = 1 + k * .93; s.limb(P(-1.27, y - .5, c + d * .3), P(-1.27, y, c + d), .035, .025, 4, rgb('#4f8f4a')); for (let i = 0; i < 5; i++) { const t = i * TAU / 5; s.ball(P(-1.29, y + Math.sin(t) * .15, c + d + Math.cos(t) * .15), .1, 6, 4, rgb(['#d8455a', '#e98aa0', '#cf2f3c'][k % 3])); } s.ball(P(-1.33, y, c + d), .07, 5, 4, gold); }
       // tangga turun ke selatan di sisi luar trotoar
-      const V = [e * 9, e * 10.4].sort((a, b) => a - b), n = 14; for (let k = 0; k < n; k++) { const u = 1.1 + k * .72, y = T0 + .3 - (k + 1) * (T0 + .3) / (n + 1); s.bx(FJ, u, u + .76, ...V, y - .16, y, rgb('#b9b6af'), true); if (k % 4 === 3) for (const v of V) { const p = FJ(u, v); s.limb([p[0], 0, p[1]], [p[0], y, p[1]], .05, .05, 4, olD); } }
-      for (const v of V) { const a = FJ(1.1, v), b = FJ(1.1 + n * .72, v); for (const h of [.05, 1]) s.limb([a[0], T0 + .2 + h, a[1]], [b[0], .3 + h, b[1]], .045, .045, 4, ol); } poly(quad(FJ, 1.1, 1.1 + n * .72 + .3, ...V)); for (const v of V) { const p = FJ(-.9, v); s.limb([p[0], 0, p[1]], [p[0], T0, p[1]], .09, .09, 5, olD); circle(p[0], p[1], .12); } }
-    s.bx(FJ, -1.25, 1.25, -3.6, 3.6, T0 + 1.6, T0 + 5.2, ol, true); for (const a of [-1, 1]) { const p = FJ(a * 1.28, a * 3.35), q = FJ(a * 1.28, -a * 3.35); g.panel(p, q, T0 + 1.8, T0 + 5, nrm(FJ, a, 0), 'P_LED'); }
-    for (let k = 0; k < 9; k++) for (const a of [-1.2]) { const p = FJ(a, -4.8 + k * 1.2); s.ball([p[0], T0 - .32, p[1]], .24, 7, 4, rgb('#c8232c')); s.ball([p[0], T0 - .5, p[1]], .2, 7, 4, W); }
+      const V = D(8.7, 10.1), n = 15; for (let k = 0; k < n; k++) { const u = 1 + k * .66, y = T0 + .16 - (k + 1) * (T0 + .16) / (n + 1); s.bx(FJ, u, u + .7, ...V, y - .1, y, rgb('#8f8d88'), true); if (k % 5 === 3) for (const v of V) s.limb(P(u, 0, v), P(u, y, v), .06, .06, 4, blk); }
+      s.bx(FJ, -1, 1.05, ...D(8.6, 10.1), T0, T0 + .16, blk, true); for (const v of V) { for (const h of [0, .95]) s.limb(P(1, T0 + .16 + h, v), P(1 + n * .66, .2 + h, v), .045, .045, 4, h ? blk : ol); for (let k = 0; k <= n; k++) { const t = k / n, y = (T0 + .16) * (1 - t) + .2 * t; s.limb(P(1 + n * .66 * t, y, v), P(1 + n * .66 * t, y + .95, v), .014, .014, 3, blk); } }
+      s.limb(P(-.8, 0, e * 10), P(-.8, T0, e * 10), .1, .1, 5, olD); poly(quad(FJ, 1, 1 + n * .66 + .3, ...V)); poly(quad(FJ, -1.3, -.65, ...D(8.4, 10.3)));
+    }
+    // videotron: bingkai emas berlubang-lubang
+    s.bx(FJ, -.75, .75, -4.1, 4.1, T1 - .35, T1 + 4.5, rgb('#c08a38'), true); for (const a of [-1, 1]) { g.panel(FJ(a * .78, a * 3.55), FJ(a * .78, -a * 3.55), T1 + .2, T1 + 3.95, nrm(FJ, a, 0), 'P_LED'); if (!lite) for (let k = 0; k < 34; k++) for (const [d, y] of [[-3.9 + k * .236, T1 + 4.22], [-3.9 + k * .236, T1 - .08], ...(k < 17 ? [[-3.82, T1 + .15 + k * .236], [3.82, T1 + .15 + k * .236]] : [])]) s.bx((u, v) => FJ(a * .76 + u, d + v), -.012, .012, -.05, .05, y - .05, y + .05, rgb('#6b4715')); }
+    for (let k = 0; k < 9; k++) { const p = P(-.8, T1 - .72, -4 + k); s.limb([p[0], T1 - .35, p[2]], [p[0], T1 - .5, p[2]], .015, .015, 3, blk); s.ball(p, .24, 8, 6, k % 2 ? W : rgb('#d0282f'), null, 1.1); }
     // dua kios biru di belakang trotoar timur
     for (const z of [-216, -209.5]) { const f = st(z), q = (a, d) => f(a, -d); s.bx(q, -2.4, 2.4, 12.4, 15, 0, 2.7, rgb('#2f86c9')); s.bx(q, -2.6, 2.6, 11.6, 15.2, 2.7, 2.85, rgb('#dfe6ea'), true); const n = nrm(q, 0, -1), A = q(-2.4, 12.38), D = q(2.4, 12.38); s.panel(D, A, 0, 2.7, n, 'P_KIOS'); poly(quad(q, -2.4, 2.4, 12.3, 15)); }
     // I ♥ MADIUN

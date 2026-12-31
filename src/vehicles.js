@@ -168,7 +168,7 @@ export class Fleet {
     const n = this.kinds.map(() => 0), { M, N, Q, E, P, S } = this; let w = 0, l = 0; const one = new THREE.Vector3(1, 1, 1), blink = t % .7 < .38;
     for (const o of list) {
       const s = this.specs[o.k], K = this.kinds[o.k], i = n[o.k]; if (i >= this.max) continue; n[o.k]++;
-      E.set(o.lean || 0, o.h, o.pitch || 0); M.compose(P.set(o.x, y0, o.z), Q.setFromEuler(E), one); K.p.setMatrixAt(i, M); K.d.setMatrixAt(i, M); K.p.setColorAt(i, C.set(s.colors[o.col % s.colors.length]));
+      E.set(o.lean || 0, o.h, o.pitch || 0); M.compose(P.set(o.x, y0 + (o.y || 0), o.z), Q.setFromEuler(E), one); K.p.setMatrixAt(i, M); K.d.setMatrixAt(i, M); K.p.setColorAt(i, C.set(s.colors[o.col % s.colors.length]));
       for (const [x, r, z, b] of s.wheels) { N.compose(P.set(x, r, z), Q.setFromEuler(E.set(0, 0, -o.spin / r)), S.set(r, r, b)); this.wheel.setMatrixAt(w++, N.premultiply(M)); }
       Q.identity(); for (const [x, y, z, a, b, c] of s.tail) { N.compose(P.set(x, y, z), Q, S.set(a, b, c)); this.lamp.setMatrixAt(l, N.premultiply(M)); this.lamp.setColorAt(l++, C.set(o.brake ? 0xff2a18 : 0x6a0d0a)); }
       if (o.turn && blink) for (const [x, y, z] of s.sein) { N.compose(P.set(x, y, z * o.turn), Q, S.set(.07, .08, .1)); this.lamp.setMatrixAt(l, N.premultiply(M)); this.lamp.setColorAt(l++, C.set(0xff9a10)); }

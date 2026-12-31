@@ -1,6 +1,7 @@
 // Fisika sepeda sederhana: tenaga kayuh dibatasi torsi & kadens, hambatan gulir + udara,
 // model sepeda kinematik untuk belok, miring sesuai gaya sentrifugal, lompat, wheelie, menuntun sepeda maju/mundur, dan jatuh saat menabrak.
-import { bumpH } from './bumps.js';
+import { bumpH, TABLE_L } from './bumps.js';
+import { plateAt } from './pelataran.js';
 
 const G = 9.81;
 export const WALK_MAX = 2.2;   // teman yang mengejar sambil menuntun
@@ -98,12 +99,14 @@ export class Ride {
       const dx = this.x - b.x, dz = this.z - b.z;
       if (Math.abs(dx) > 9 || Math.abs(dz) > 9) continue;
       const s = dx * b.ux + dz * b.uz, t = dz * b.ux - dx * b.uz, k = cx * b.ux + cz * b.uz;
-      const ok = Math.abs(t) < b.hw && Math.abs(s) < 1.6;
+      const ok = Math.abs(t) < b.hw && Math.abs(s) < (b.table ? TABLE_L + 1.2 : 1.6);
       const sf = s + k * wb / 2, sr = s - k * wb / 2, p = this.near === b && ok ? this.nearS : null;
       if (ok) {
-        const f = bumpH(sf), r = bumpH(sr);
+        const f = bumpH(sf, b), r = bumpH(sr, b);
         this.gy = Math.max(0, (f + r) / 2 - this.y); this.gp = this.y > .05 ? 0 : Math.atan2(f - r, wb);
-        if (p) {
+        if (p && b.table) {                                                        // landai: hanya terasa sedikit di kaki tanjakan
+          if (Math.abs(p[0]) >= TABLE_L && Math.abs(sf) < TABLE_L && this.y < .05 && !this.falling) this.bumped = Math.min(.4, Math.abs(this.v) / 25);
+        } else if (p) {
           if (p[1] * s < 0 || (p[1] !== 0 && s === 0)) this.overBump = true;
           const front = p[0] * sf < 0 && this.wp < .2, rear = p[2] * sr < 0;
           if ((front || rear) && this.y < .05 && !this.falling) {
@@ -116,6 +119,11 @@ export class Ride {
         }
         this.near = b; this.nearS = [sf, s, sr];
       } else if (this.near === b) this.near = null;
+    }
+    if (bumps?.plates) {      // lantai pelataran yang lebih tinggi dari jalan
+      const f = plateAt(bumps.plates, this.x + cx * wb / 2, this.z + cz * wb / 2), r = f || this.plate ? plateAt(bumps.plates, this.x - cx * wb / 2, this.z - cz * wb / 2) : 0, h = (f + r) / 2;
+      if (f || r) { this.gy += h; if (this.y < .05) this.gp += Math.atan2(f - r, wb); }
+      if (this.y < .05 && !this.falling && (f > .09) !== !!this.kerb) this.bumped = Math.max(this.bumped, Math.min(.5, Math.abs(this.v) / 12)); this.kerb = f > .09; this.plate = h;
     }
   }
 

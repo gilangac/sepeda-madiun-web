@@ -1,3 +1,4 @@
+import { bumpAhead } from './bumps.js';
 import * as THREE from 'three';
 import { Bike } from './bike.js';
 import { Rider } from './rider.js';
@@ -121,8 +122,7 @@ export class Buddy {
     r.ground(dt, colliders.bumps);
     // ada polisi tidur di depan: sebagian memilih melompatinya
     if (r.v > 3 && !r.hopping && !r.walk) for (const o of colliders.bumps || []) {
-      const dx = o.x - r.x, dz = o.z - r.z, a = dx * Math.cos(r.h) - dz * Math.sin(r.h);
-      if (a < 0 || a > r.v * .38 || Math.hypot(dx, dz) > o.hw + 4 || this.bumpSeen === o) continue;
+      if (this.bumpSeen === o || !bumpAhead(r, o)) continue;
       this.bumpSeen = o; if (this.whT <= 0 && Math.random() < .45) r.hop(1);
     } else if (this.bumpSeen && Math.hypot(this.bumpSeen.x - r.x, this.bumpSeen.z - r.z) > 15) this.bumpSeen = null;
     if (r.falling) {
