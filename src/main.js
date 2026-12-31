@@ -63,6 +63,8 @@ scene.add(sun, sun.target);
 scene.add(new THREE.HemisphereLight(0xd2d4d6, 0x8a7558, .55));
 
 /* ---------- input ---------- */
+// tulisan tombol menu "Nama: nilai"; nilainya diberi warna
+function say(id, text) { const [a, b] = text.split(': '), e = (t, s) => Object.assign(document.createElement(t), { textContent: s }); $(id).replaceChildren(e('span', a), ...(b ? [e('i', ': '), e('b', b)] : [])); }
 const keys = new Set();
 const touch = { pedal: false, brake: false, left: false, right: false, wheelie: false, steer: 0 };   // steer: tuas analog, + = kiri
 addEventListener('keydown', e => {
@@ -80,7 +82,7 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyM') toggleSound();
   if (e.code === 'KeyR') respawn();
   if (e.code === 'KeyF') toggleFull();
-  if (e.code === 'KeyH') $('help').classList.toggle('hide');
+  if (e.code === 'KeyH' && !e.repeat && !HP) { const open = !menuOn() || $('keys').hidden; menu(open); showKeys(open); }
   if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault();
   audio.init();
 });
@@ -121,22 +123,41 @@ document.querySelectorAll('[data-t]').forEach(b => {
   S.addEventListener('pointermove', e => { if (e.pointerId === id) move(e); });
   for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) S.addEventListener(ev, end);
   addEventListener('blur', () => end());
-  const set = on => { end(); document.body.classList.toggle('analog', on); $('bSteer').textContent = 'Belok: ' + (on ? 'analog' : 'tombol'); };
+  const set = on => { end(); document.body.classList.toggle('analog', on); say('bSteer', 'Belok: ' + (on ? 'analog' : 'tombol')); };
   let on = false; try { on = localStorage.getItem('madiun_setir') === 'analog'; } catch (_) {} set(on);      // bawaan: tombol kiri/kanan
   $('bSteer').onclick = () => { on = !on; set(on); try { localStorage.setItem('madiun_setir', on ? 'analog' : 'tombol'); } catch (_) {} $('bSteer').blur(); };
 }
-/* ---------- HP: menu di satu tombol, gigi otomatis ---------- */
-const HP = matchMedia('(pointer:coarse)').matches;
-let autoGear = HP, gearT = 0;
+/* ---------- menu: satu panel di kanan, sama di PC dan HP ---------- */
+const HP = matchMedia('(pointer:coarse)').matches, menuOn = () => document.body.classList.contains('menu');
+function menu(on) { document.body.classList.toggle('menu', on); }
+function showKeys(on) { $('keys').hidden = !on; $('bKeys').setAttribute('aria-expanded', on); if (on) $('bKeys').scrollIntoView({ block: 'start' }); }
+// lobi dan balapan juga menutup menu lewat kelas body, jadi beres-beresnya di sini
+let wasMenu = false;
+new MutationObserver(() => {
+  const on = menuOn(); if (on === wasMenu) return; wasMenu = on;
+  $('bMenu').setAttribute('aria-expanded', on); $('bMenu').setAttribute('aria-label', on ? 'Tutup menu' : 'Menu');
+  if (on) { $('help').classList.add('hide'); $('raceBox').classList.contains('open') && race.close(); return; }
+  for (const id of ['groupBox', 'roomBox']) $(id).classList.remove('open');
+  showKeys(false); if ($('bl').contains(document.activeElement)) document.activeElement.blur();
+}).observe(document.body, { attributeFilter: ['class'] });
+$('bMenu').onclick = () => { menu(!menuOn()); $('bMenu').blur(); };
+$('bGo').onclick = () => menu(false);
+$('bKeys').onclick = () => { showKeys($('keys').hidden); $('bKeys').blur(); };
+addEventListener('pointerdown', e => { if (menuOn() && !e.target.closest?.('#bl,#bMenu')) menu(false); }, true);
+for (const id of ['bWalk', 'bAllWalk', 'bMeet', 'bFull']) $(id).addEventListener('click', () => menu(false));
+$('bWalk').onclick = () => group.walk ? toggleAllWalk() : toggleWalk();
+// Tab membuka dan menutup; bila fokus sudah di dalam panel, Tab berpindah antar tombol seperti biasa
+addEventListener('keydown', e => {
+  if (!ride || lobby?.on) return;
+  if (e.code === 'Escape') { if ($('raceBox').classList.contains('open')) race.close(); else menu(!menuOn()); }
+  else if (e.code === 'Tab' && !e.repeat && !e.shiftKey && !e.altKey && !e.ctrlKey && !e.metaKey && !$('bl').contains(document.activeElement) && !$('raceBox').classList.contains('open')) { e.preventDefault(); menu(!menuOn()); }
+});
+let autoGear = HP, gearT = 0;                                       // HP: gigi otomatis
+say('bCam', 'Kamera: Belakang'); say('bSound', 'Suara: mati'); say('bGear', 'Gigi: otomatis');
 if (HP) {
-  $('mini').width = $('mini').height = 190; $('bRoom').after($('roomBox')); $('bl').append($('groupBox'));
-  for (const id of ['bGear', 'bWalk', 'bSteer']) $(id).style.display = '';
-  const menu = on => { document.body.classList.toggle('menu', on); if (!on) { $('groupBox').classList.remove('open'); $('roomBox').classList.remove('open'); } };
-  $('bMenu').onclick = () => menu(!document.body.classList.contains('menu'));
-  addEventListener('pointerdown', e => { if (!e.target.closest?.('#bl,#bMenu')) menu(false); }, true);
-  for (const id of ['bWalk', 'bAllWalk', 'bMeet', 'bFull']) $(id).addEventListener('click', () => menu(false));
-  $('bWalk').onclick = () => group.walk ? toggleAllWalk() : toggleWalk();
-  $('bGear').onclick = () => { autoGear = !autoGear; $('bGear').textContent = 'Gigi: ' + (autoGear ? 'otomatis' : 'manual'); document.body.classList.toggle('manual', !autoGear); };
+  $('mini').width = $('mini').height = 190;
+  for (const id of ['bGear', 'bSteer']) $(id).style.display = '';
+  $('bGear').onclick = () => { autoGear = !autoGear; say('bGear', 'Gigi: ' + (autoGear ? 'otomatis' : 'manual')); document.body.classList.toggle('manual', !autoGear); };
 }
 // kadens nyaman ~80 rpm, satu gigi tiap pindah
 function stepGear(dt) {
@@ -185,7 +206,7 @@ const CAMS = [
 // geser layar (jari/mouse) memutar & memiringkan kamera, cubit/roda = zoom; tetap bertahan sampai ketuk 2x atau ganti kamera
 const look = CAMS.map(() => ({ yaw: 0, pitch: 0, zoom: 1 }));
 let camMode = 0;
-function cycleCam() { camMode = (camMode + 1) % CAMS.length; Object.assign(look[camMode], { yaw: 0, pitch: 0, zoom: 1 }); $('bCam').textContent = 'Kamera: ' + CAMS[camMode].name; }
+function cycleCam() { camMode = (camMode + 1) % CAMS.length; Object.assign(look[camMode], { yaw: 0, pitch: 0, zoom: 1 }); say('bCam', 'Kamera: ' + CAMS[camMode].name); }
 const ptrs = new Map();
 let pinch = 0, lastTap = 0;
 const clampLook = L => { L.pitch = Math.max(-.6, Math.min(1.1, L.pitch)); L.zoom = Math.max(.55, Math.min(2.4, L.zoom)); L.yaw = Math.atan2(Math.sin(L.yaw), Math.cos(L.yaw)); };
@@ -223,7 +244,7 @@ canvas.addEventListener('wheel', e => { const L = look[camMode]; L.zoom *= 1 + M
 
 /* ---------- suara ---------- */
 const audio = new RideAudio(), music = new LobbyMusic(audio);
-function toggleSound() { const on = audio.toggle(); music.sync(); try { localStorage.setItem('madiun_suara', on ? '1' : '0'); } catch (_) {} $('bSound').textContent = 'Suara: ' + (on ? 'nyala' : 'mati'); $('bSound').classList.toggle('on', on); }
+function toggleSound() { const on = audio.toggle(); music.sync(); try { localStorage.setItem('madiun_suara', on ? '1' : '0'); } catch (_) {} say('bSound', 'Suara: ' + (on ? 'nyala' : 'mati')); $('bSound').classList.toggle('on', on); }
 
 /* ---------- muat ---------- */
 let people = null, cars = null;
@@ -245,11 +266,11 @@ let carMode = 0; try { carMode = Math.max(0, Math.min(2, +localStorage.getItem('
 function setCars(k) {
   carMode = k; cars?.setLevel(race?.on ? 0 : CARS[k][1]);            // jalan ditutup selama balapan
   try { localStorage.setItem('madiun_kendaraan', k); } catch (_) {}
-  $('bCar').textContent = 'Kendaraan: ' + (room?.guest ? 'ikut ruang' : CARS[k][0]);
+  say('bCar', 'Kendaraan: ' + (room?.guest ? 'ikut ruang' : CARS[k][0]));
 }
 $('bCar').onclick = () => { if (race.on) toast('Jalan ditutup selama balapan.', 3000); else if (room?.guest) toast('Kendaraan di ruang ini diatur oleh tuan ruang.', 3000); else setCars((carMode + 1) % 3); $('bCar').blur(); };
 /* ---------- hemat daya ---------- */
-function setEco(on) { pace.eco = on; try { localStorage.setItem('madiun_hemat', on ? 1 : 0); } catch (_) {} $('bEco').textContent = 'Hemat daya: ' + (on ? 'nyala' : 'mati'); $('bEco').classList.toggle('on', on); }
+function setEco(on) { pace.eco = on; try { localStorage.setItem('madiun_hemat', on ? 1 : 0); } catch (_) {} say('bEco', 'Hemat daya: ' + (on ? 'nyala' : 'mati')); $('bEco').classList.toggle('on', on); }
 $('bEco').onclick = () => { setEco(!pace.eco); toast(pace.eco ? 'Hemat daya nyala: 30 gambar per detik. Ketajaman tetap, perangkat lebih dingin.' : 'Hemat daya mati: gerakan paling halus.', 3500); $('bEco').blur(); };
 { let on = false; try { on = localStorage.getItem('madiun_hemat') === '1'; } catch (_) {} setEco(on); }
 // sebelum kamera: gerakkan kendaraan, lalu cek tabrakan dengan sepeda di perangkat ini
@@ -300,7 +321,7 @@ function stepBell(dt) {
 let meLabel = null;
 function setMyName() {
   if (meLabel) { scene.remove(meLabel); meLabel.material.map.dispose(); meLabel.material.dispose(); }
-  meLabel = nameLabel(room?.inside ? room.me().n : riders[$('rider').value]?.name || 'Saya', '#ffcf70'); scene.add(meLabel);
+  meLabel = nameLabel(room.me().n, '#ffcf70'); scene.add(meLabel);
 }
 function respawn() {
   if (!ride) return;
@@ -341,7 +362,7 @@ function buildGroup() {
   for (const b of buddies) slimShadows(b.bike);
   group.set(buddies);
   if (ride) placeBuddies();
-  $('bGroup').textContent = room?.guest ? 'Rombongan: ikut ruang' : buddies.length ? `Rombongan: ${buddies.length}${HP ? '' : ' teman'}` : 'Rombongan: sendiri';
+  say('bGroup', room?.guest ? 'Rombongan: ikut ruang' : buddies.length ? `Rombongan: ${buddies.length}${HP ? '' : ' teman'}` : 'Rombongan: sendiri');
   drawGroupBox();
 }
 function drawGroupBox() {
@@ -359,14 +380,14 @@ function drawGroupBox() {
     c.dataset.n = r.name; l.append(c, ' ' + r.name); box.append(l);
   }
 }
-$('bGroup').onclick = () => { if (room?.guest) { toast('Teman otomatis di ruang ini diatur oleh tuan ruang.', 3000); return; } $('roomBox').classList.remove('open'); if ($('groupBox').classList.toggle('open') && HP) $('groupBox').scrollIntoView({ block: 'nearest' }); $('bGroup').blur(); };
+$('bGroup').onclick = () => { if (room?.guest) { toast('Teman otomatis di ruang ini diatur oleh tuan ruang.', 3000); return; } $('roomBox').classList.remove('open'); if ($('groupBox').classList.toggle('open')) $('groupBox').scrollIntoView({ block: 'nearest' }); $('bGroup').blur(); };
 
 /* ---------- main bareng ---------- */
 let room = null, race = null, lobby = null;
 function put(x, z, h) { Object.assign(ride, { x, z, h, v: 0, steer: 0, leanA: 0, walk: false, off: false }); ride.land(); ride.inv = 1.5; ride.tapN = 0; trail.reset(x, z, h); camInit = false; }
 function setupRace() {
   race = new Race({
-    scene, map, world, hp: HP, toast, put, audio, room: () => room, ride: () => ride, buddies: () => buddies, name: () => riders[$('rider').value]?.name || 'Kamu',
+    scene, map, world, hp: HP, toast, put, audio, room: () => room, ride: () => ride, buddies: () => buddies,
     closed: on => { people.hold = on; if (on) for (const p of people.list) if (p.cross) p.on = p.cross = false; setCars(carMode); if (!on) { group.reset(); if (groupLate) { groupLate = false; buildGroup(); room.hello(); } } },
   });
 }
@@ -380,10 +401,10 @@ function setupRoom() {
     scene, riders, hp: HP, toast, goTo, buddies: () => buddies, riderIndex: () => +$('rider').value || 0, riderName: () => riders[$('rider').value]?.name || 'Pemain',
     bots: () => buddies.map(b => ({ n: b.name, r: riders.findIndex(r => r.name === b.name) })),
     race, make: (id, person, bot) => { const r = new Remote(id, person, cloneBikeAssets(pristine, liteBike.manifest), liteRider, scene); slimShadows(r.bike); if (!bot) { scene.remove(r.label); r.label.material.map.dispose(); r.label.material.dispose(); r.label = nameLabel(person.name, '#8fe3ff'); r.label.visible = false; scene.add(r.label); } return r; },
-    regroup: () => { buildGroup(); setMyName(); }, clock: v => world.signals.userData.sync(v), cars,
+    regroup: () => { buildGroup(); setMyName(); }, named: setMyName, clock: v => world.signals.userData.sync(v), cars,
     ring: r => { const d = Math.hypot(r.ride.x - ride.x, r.ride.z - ride.z); if (d < 60) audio.bell(2300, .9 / (1 + d * .12)); bubble(r.ride, 'ting!', '#8fe3ff'); },
   });
-  $('bRoom').onclick = () => { $('groupBox').classList.remove('open'); if ($('roomBox').classList.toggle('open') && HP) $('roomBox').scrollIntoView({ block: 'nearest' }); $('bRoom').blur(); };
+  $('bRoom').onclick = () => { $('groupBox').classList.remove('open'); if ($('roomBox').classList.toggle('open')) $('roomBox').scrollIntoView({ block: 'nearest' }); $('bRoom').blur(); };
   const code = cleanCode(new URLSearchParams(location.search).get('ruang')); if (code.length === 5) room.want = code;
   room.draw();
 }
@@ -633,7 +654,7 @@ function step(dt) {
   sun.position.set(sx + sunDir.x * 120, sunDir.y * 120, sz + sunDir.z * 120);
   sun.target.position.set(sx, 0, sz);
 
-  if (helpT > 0 && ride.v > 1 && (helpT -= dt) <= 0) $('help').classList.add('hide'); // bantuan hilang sendiri; tombol H memunculkannya lagi
+  if (helpT > 0 && ride.v > 1 && (helpT -= dt) <= 0) $('help').classList.add('hide'); // bantuan hilang sendiri; daftar lengkapnya di menu (H)
   hud += dt;
   if (hud > .12) {
     hud = 0;
@@ -653,10 +674,7 @@ function step(dt) {
   }
 }
 
-// panel di atas bilah tombol, setinggi apa pun bilahnya
-function dock() { if (!HP) for (const id of ['groupBox', 'roomBox']) $(id).style.bottom = Math.round(innerHeight - $('bl').getBoundingClientRect().top + 8) + 'px'; }
-new ResizeObserver(dock).observe($('bl'));
 function fit(k) { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); if (post) post.setSize(w * k, h * k); camera.aspect = w / h; camera.updateProjectionMatrix(); }
-function resize() { dock(); if (lobby?.on) lobby.dirty = true; else fit(dpr); }
+function resize() { if (lobby?.on) lobby.dirty = true; else fit(dpr); }
 addEventListener('resize', resize); resize();
 window.__game = { music, get lobby() { return lobby; }, get cars() { return cars; }, get room() { return room; }, get race() { return race; }, goTo, adapt, perf, get people() { return people; }, style, audio, ringBell, bubbles, post, trail, group, get world() { return world; }, MOBILE, get dpr() { return dpr; }, get buddies() { return buddies; }, get meLabel() { return meLabel; }, get rider() { return rider; }, get map() { return map; }, get ride() { return ride; }, get bike() { return bike; }, step, keys, touch, camera, renderer, scene };

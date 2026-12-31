@@ -16,9 +16,10 @@ const IC = {
   bike: '<circle cx="5.500" cy="16.500" r="3.500"/><circle cx="18.500" cy="16.500" r="3.500"/><path d="M5.500 16.500l4-7h6l3 7M9.500 9.500l3 7h-7M15.500 9.500l-3 7M14.500 6h2l-1 3.500M8 7.500h3"/>',
   flag: '<path d="M5 21V4h13l-3 4 3 4H5"/>', ppl: '<circle cx="9" cy="8" r="3"/><path d="M3 20c0-4 2.500-6 6-6s6 2 6 6M16 5.500a3 3 0 0 1 0 5.500M18 14.500c2 .8 3 2.700 3 5.500"/>',
   map: '<path d="M12 21s7-6.500 7-11.500A7 7 0 0 0 5 9.500C5 14.500 12 21 12 21z"/><circle cx="12" cy="9.500" r="2.500"/>', gear: '<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>',
+  me: '<circle cx="12" cy="8" r="4"/><path d="M4.500 20.500c.5-4 3.500-6 7.500-6s7 2 7.500 6"/>',
   on: '<path d="M4 10v4h4l5 4V6L8 10zM16.500 9a4 4 0 0 1 0 6"/>', off: '<path d="M4 10v4h4l5 4V6L8 10zM17 10l4 4M21 10l-4 4"/>', go: '<path d="M5 12h14M13 6l6 6-6 6"/>', back: '<path d="M15 5l-7 7 7 7"/>',
 };
-const TITLE = { balap: 'Balapan', bareng: 'Main bareng', garasi: 'Pilih sepeda', atur: 'Pengaturan' };
+const TITLE = { balap: 'Balapan', bareng: 'Main bareng', garasi: 'Pilih sepeda', nama: 'Nama pemain', atur: 'Pengaturan' };
 
 export class Lobby {
   // g: jembatan ke main.js (lihat pemakaiannya di sana)
@@ -31,7 +32,7 @@ export class Lobby {
     this.back = el('button', 'back', svg(IC.back) + '<span></span>', () => this.show(null));
     this.snd = el('button', 'ic', '', () => { g.sound(); this.fill(); }); this.rec = el('span', 'ic rec');
     const set = el('button', 'ic', svg(IC.gear), () => this.show('atur')); set.setAttribute('aria-label', 'Pengaturan');
-    const ics = el('div', 'ics'); ics.append(this.rec, this.snd, set); top.append(logo, this.back, ics);
+    this.nm = el('button', 'ic nm', svg(IC.me) + '<span></span>', () => this.show('nama')); const ics = el('div', 'ics'); ics.append(this.rec, this.nm, this.snd, set); top.append(logo, this.back, ics);
     const menu = el('div', 'menu');
     for (const [ic, t, sub, fn, tag] of [[IC.bike, 'Gowes bebas', 'Keliling kota bersama rombongan', () => this.start()], [IC.flag, 'Balapan', '3 rute, bisa pilih putaran', () => this.show('balap')], [IC.ppl, 'Main bareng', 'Sampai 8 orang, pakai kode', () => this.show('bareng')], [IC.map, 'Misi', 'Jelajah landmark', () => g.toast('Misi belum ada. Tunggu versi berikutnya, ya.', 2500), 'Segera']])
       menu.append(el('button', 'm' + (menu.children.length ? '' : ' on'), `${svg(ic)}<span><b>${t}</b><i>${sub}</i></span>${tag ? `<em>${tag}</em>` : ''}`, fn));
@@ -53,7 +54,7 @@ export class Lobby {
     }
   }
 
-  open(panel = null) { this.on = true; this.g.music.play(); document.body.classList.add('lobi'); document.body.classList.remove('menu'); this.show(panel); this.shot(); }
+  open(panel = null) { this.on = true; this.g.music.play(); document.body.classList.add('lobi'); document.body.classList.remove('menu'); this.show(panel || (this.asked ? null : 'nama')); this.shot(); }
   close() {
     if (!this.on) return; this.g.music.stop(); this.lend(); this.on = false; this.panel = null; this.cam = null; document.body.classList.remove('lobi', 'lobi-pan');
     this.g.camera.clearViewOffset(); this.g.sharp(false);
@@ -64,21 +65,31 @@ export class Lobby {
     if (q) this.g.goTo(q.x, q.z, q.h, Math.max(1, +room.net.id.slice(1) || 1)); else if (!room.guest) this.g.go(this.place.start); this.g.begin();
   }
 
+  // nama ditanyakan sekali, saat pertama kali main; sesudah itu diganti lewat tombol nama di kanan atas
+  get asked() { try { return localStorage.getItem('madiun_nama') !== null; } catch (_) { return true; } }
+
   // meminjam panel yang sudah ada di permainan, lalu mengembalikannya ke tempat semula
   borrow(id) { const e = $(id); if (!this.homes.has(e)) { const m = document.createComment(id); e.before(m); this.homes.set(e, m); } this.pan.append(e); }
   lend() { for (const [e, m] of this.homes) m.replaceWith(e); this.homes.clear(); }
 
-  show(kind) { const cut = (this.panel === 'garasi') !== (kind === 'garasi') || !this.panel !== !kind; this.lend(); this.panel = kind; document.body.classList.toggle('lobi-pan', !!kind); this.fill(); this.pan.scrollTop = 0; if (cut) this.dirty = true; }
+  show(kind) { const cut = (this.panel === 'garasi') !== (kind === 'garasi') || !this.panel !== !kind; if (this.panel === 'nama' && kind !== 'nama' && !this.asked) this.g.room().setName(''); this.draft = null; this.lend(); this.panel = kind; document.body.classList.toggle('lobi-pan', !!kind); this.fill(); this.pan.scrollTop = 0; if (cut) this.dirty = true; }
   fill() {
     const { g, el, pan } = this, on = g.audio.on, best = g.style.best.combo, who = g.rider();
     this.snd.innerHTML = svg(on ? IC.on : IC.off); this.snd.setAttribute('aria-label', on ? 'Matikan suara' : 'Nyalakan suara');
     this.rec.textContent = 'Rekor gaya ' + Math.round(best).toLocaleString('id-ID'); this.rec.hidden = !best;
     [...this.chips.children].forEach((b, i) => { const k = PLACES[i] === this.place; b.classList.toggle('on', k); b.setAttribute('aria-pressed', k); });
     this.me.querySelector('i').textContent = who.name + ' · Troy 16+'; this.me.querySelector('s').style.background = who.cfg?.mats?.MAT_Frame_Main?.[0] || '#999';
+    this.nm.lastChild.textContent = g.room().me().n; this.nm.setAttribute('aria-label', 'Nama pemain: ' + g.room().me().n + '. Ganti nama');
     this.back.lastChild.textContent = TITLE[this.panel] || ''; this.back.setAttribute('aria-label', 'Kembali ke lobi');
     if (!this.panel) return;
     this.lend(); pan.replaceChildren(); const big = (t, fn) => pan.append(el('div', 'sp'), el('button', 'big', t, fn)), lab = t => pan.append(el('div', 'lab', t));
-    if (this.panel === 'balap') {
+    if (this.panel === 'nama') {
+      const n = el('input', 'name'), save = () => { g.room().setName(n.value); this.show(null); }; lab('Siapa yang main?');
+      Object.assign(n, { maxLength: 14, placeholder: 'Nama panggilan', autocomplete: 'off', enterKeyHint: 'done', value: this.draft ?? g.room().name }); n.setAttribute('aria-label', 'Nama panggilan');
+      n.oninput = () => { this.draft = n.value; }; n.onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) { n.blur(); save(); } };
+      pan.append(n, el('p', 'mut', 'Muncul di atas kepalamu, di papan balapan, dan terlihat oleh teman saat main bareng. Boleh dikosongkan.')); big(this.asked ? 'Simpan' : 'Lanjut', save);
+      if (matchMedia('(pointer:fine)').matches) n.focus();
+    } else if (this.panel === 'balap') {
       if (g.room().guest) { pan.append(el('p', '', 'Balapan di ruang ini dimulai oleh tuan ruang. Kamu otomatis ikut begitu balapan dimulai.')); big('Mulai gowes', () => this.start()); return; }
       pan.append(...g.race.form(() => this.fill())); big('Mulai balapan', () => { this.close(); g.begin(); g.race.start(); });
     } else if (this.panel === 'bareng') { this.borrow('roomBox'); big('Mulai gowes', () => this.start()); }

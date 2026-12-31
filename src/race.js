@@ -193,7 +193,7 @@ export class Race {
     g.forEach((pid, k) => {
       const row = Math.floor(k / 3), d = -2.2 - row * 2.7 - (k % 3) * .75, bot = pid.startsWith('b:'), me = pid === this.meId;
       const buddy = bot && !(this.net && !this.net.host) ? this.g.buddies().find(b => 'b:' + b.name === pid) : null, l = (k % 3 - 1) * 1.7;
-      const p = { id: pid, me, bot, buddy, d, l, i: C.i(d), fin: null, dev: 0, stuck: 0, name: me ? (this.net ? this.g.room().me().n : this.g.name()) : bot ? pid.slice(2) : list.get(pid)?.n || 'Pemain' };
+      const p = { id: pid, me, bot, buddy, d, l, i: C.i(d), fin: null, dev: 0, stuck: 0, name: me ? this.g.room().me().n : bot ? pid.slice(2) : list.get(pid)?.n || 'Pemain' };
       const q = C.at(d, 0, l); if (me) this.g.put(q.x, q.z, q.h);
       if (buddy) { buddy.place(q.x, q.z, q.h); buddy.hopQ.length = 0; const s = LEVELS[lv]; p.top = s[1] + (s[2] - s[1]) * clamp((buddy.zeal - .35) / .65 * .75 + Math.random() * .25, 0, 1); p.wait = .1 + Math.random() * .35; p.dev = l - q.line; }
       this.parts.set(pid, p);

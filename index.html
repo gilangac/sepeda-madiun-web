@@ -7,7 +7,7 @@
 <meta name="claude:search" content="Game 3D bersepeda lipat di jalan-jalan kota yang dibangun dari peta OpenStreetMap, dengan rumah beratap genteng, ruko, pohon peneduh dan alun-alun. Pemain mengayuh, memindah gigi, mengerem dan berbelok dengan sepeda yang miring di tikungan, sambil melihat kecepatan, nama jalan dan minimap. Mirip simulator bersepeda santai pagi hari dengan kamera orang ketiga.">
 
 <style>
-  :root{--bg:rgba(14,17,22,.66);--fg:#eef1f6;--mut:#a8b0bd;--acc:#ffcf70;--line:rgba(255,255,255,.12)}
+  :root{--bg:rgba(14,17,22,.66);--fg:#eef1f6;--mut:#a8b0bd;--acc:#ffcf70;--line:rgba(255,255,255,.12);--l:14px;--r:14px;--t:14px;--b:14px;--mw:340px}
   *{box-sizing:border-box}
   html,body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;overscroll-behavior:none;margin:0;height:100%;overflow:hidden;background:#20252b;color:var(--fg);font:14px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif}
   #c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
@@ -22,7 +22,7 @@
   #comboB{font-size:16px;font-weight:650;color:var(--acc)}
   #combo.good #comboA{color:var(--acc)}
   #combo.bad #comboA{color:#ff9a86}
-  #tr{position:fixed;top:14px;right:14px;padding:10px 14px;text-align:right;min-width:170px}
+  #tr{position:fixed;top:14px;right:70px;padding:10px 14px;text-align:right;min-width:170px}
   #spd{font-size:44px;font-weight:700;line-height:1;font-variant-numeric:tabular-nums}
   #spd+small{color:var(--mut);margin-left:4px}
   #cad,#gear{color:var(--mut);font-size:13px;font-variant-numeric:tabular-nums}
@@ -31,14 +31,36 @@
   button:hover,select:hover{background:rgba(255,255,255,.14)}
   button.on{background:#2c5aa0;border-color:#4b7bd0}
   select option{background:#1b1f25}
-  #bl{position:fixed;left:14px;bottom:14px;padding:8px 10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;max-width:calc(100vw - 230px)}
-  #bl label{color:var(--mut);font-size:12px}
+  #bMenu{position:fixed;right:var(--r);top:var(--t);width:46px;height:46px;padding:0;display:grid;place-items:center;border-radius:12px;background:rgba(18,21,27,.74);z-index:5}
+  #bMenu svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;display:block;pointer-events:none}
+  #bMenu .x{display:none}body.menu #bMenu .x{display:inline}body.menu #bMenu .o{display:none}
+  /* menu: satu panel di sisi kanan, sama di PC dan HP */
+  #bl{position:fixed;right:calc(var(--r) - 8px);top:calc(var(--t) - 8px);width:min(var(--mw),calc(100vw - 12px));max-height:calc(100dvh - var(--t) - var(--b) + 16px);display:none;flex-direction:column;border-radius:18px;background:rgba(18,21,27,.9);z-index:4;font-family:"Avenir Next",system-ui,sans-serif}
+  body.menu #bl{display:flex}
+  #bl .mt{flex:none;height:62px;padding:0 18px;display:flex;align-items:center;font-size:21px;font-weight:800}
+  #bl .mn{overflow-y:auto;overscroll-behavior:contain;padding:0 12px 12px;display:grid;grid-template-columns:1fr 1fr;gap:6px;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.25) transparent}
+  #bl .mn>*{grid-column:1/-1}#bl .mn>.half{grid-column:auto}
+  #bl h2{margin:8px 6px 0;font-size:13px;font-weight:600;color:var(--mut)}
+  #bl button,#bl .rw{display:flex;align-items:center;gap:10px;width:100%;min-height:38px;padding:6px 12px;border:0;border-radius:10px;background:rgba(255,255,255,.08);font-size:15px;font-weight:600;text-align:left}
+  #bl button:hover{background:rgba(255,255,255,.16)}
+  #bl button.half{min-height:42px;gap:6px;padding:6px 10px}#bl button.half[data-k]::after{min-width:20px;padding:1px 5px}
+  #bl button.go{background:#ffc93c;color:#17191d}#bl button.go:hover{background:#ffd766}
+  #bl button span{flex:1}#bl button i{display:none}#bl button b{color:var(--acc);font-weight:600}
+  #bl button[data-k]::after{content:attr(data-k);flex:none;margin-left:auto;min-width:24px;padding:1px 6px;border-radius:6px;background:rgba(0,0,0,.32);color:var(--mut);font-size:12px;text-align:center}
+  #bl .go[data-k]::after{background:rgba(0,0,0,.12);color:inherit}
+  #bl :is(button,select,input):focus-visible,#bMenu:focus-visible{outline:2px solid #fff;outline-offset:1px}
+  #bl .rw{padding-right:6px}#bl .rw span{flex:1}#bl select{border:0;font-weight:600;color:var(--acc);max-width:60%}
+  #bl .mn>[hidden]{display:none}
+  #keys{margin:0;padding:6px 12px;display:grid;grid-template-columns:auto 1fr;gap:5px 14px;font-size:13px}
+  #keys dt{font-weight:700}#keys dd{margin:0;color:var(--mut)}
+  /* PC: kecepatan dan peta bergeser ke kiri panel, jadi tetap terlihat */
+  @media (pointer:fine) and (min-width:760px){body.menu :is(#tr,#mini){right:calc(var(--mw) + 20px)}body.menu #attr{right:calc(var(--mw) + 222px)}body.menu #race{left:calc(50% - var(--mw) / 2 + 40px)}}
   #mini{position:fixed;right:14px;bottom:14px;width:190px;height:190px;border-radius:50%;border:2px solid rgba(255,255,255,.25);box-shadow:0 6px 24px rgba(0,0,0,.35);background:#2a2d2a}
   #attr{pointer-events:none;position:fixed;right:216px;bottom:10px;font-size:11px;color:rgba(255,255,255,.75);text-shadow:0 1px 2px #000}
   #help{position:fixed;left:50%;top:14px;transform:translateX(-50%);padding:10px 16px;font-size:13px;color:var(--mut);text-align:center}
   #help b{color:var(--fg);font-weight:600}
   #help.hide{display:none}
-  #touch,#bMenu{display:none}
+  #touch{display:none}
   #toast{position:fixed;left:50%;top:70px;transform:translateX(-50%);padding:10px 14px;max-width:min(90vw,420px);font-size:13px;text-align:center;display:none;z-index:5}
   #toast.show{display:block}
   #load{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:#1b1f25;z-index:9}
@@ -46,14 +68,14 @@
   #loadBar{width:min(320px,70vw);height:6px;border-radius:3px;background:rgba(255,255,255,.1);overflow:hidden}
   #loadFill{height:100%;width:0;background:var(--acc);transition:width .2s}
   #loadTxt{color:var(--mut)}
-  #groupBox{position:fixed;left:14px;bottom:70px;padding:10px 14px;display:none;flex-direction:column;gap:6px;min-width:210px}
+  #groupBox{display:none;flex-direction:column;gap:2px;padding:6px 12px}
   #groupBox.open{display:flex}
   #groupBox .gt{font-weight:650;margin-bottom:2px}
-  #groupBox label{display:flex;gap:8px;align-items:center;cursor:pointer}
+  #groupBox label{min-height:32px;display:flex;gap:8px;align-items:center;cursor:pointer}
 
-  #roomBox{position:fixed;left:14px;bottom:70px;padding:12px 14px;display:none;flex-direction:column;gap:8px;width:270px}
+  #roomBox{padding:12px;display:none;flex-direction:column;gap:8px;border-radius:10px;background:rgba(255,255,255,.05)}
   #roomBox.open{display:flex}
-  #roomBox,#groupBox{background:rgba(14,17,22,.86)}
+  #bl #roomBox button{justify-content:center}#bl #roomBox button.on{background:#ffc93c;color:#17191d}#bl #roomBox .row button{width:auto;flex:none;min-width:84px}
   #roomBox .gt{font-weight:650}
   #roomBox .row{display:flex;gap:8px;align-items:center}
   #roomBox .who{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -98,7 +120,7 @@
   /* ---------- HP: tengah layar kosong, tombol kecil tembus pandang di sudut bawah, sisanya di menu ---------- */
   @media (pointer:coarse){
     :root{--l:max(14px,env(safe-area-inset-left));--r:max(14px,env(safe-area-inset-right));--t:max(12px,env(safe-area-inset-top));--b:max(16px,env(safe-area-inset-bottom))}
-    #help,#area,#cad,#gear,#gearRow,#bl label[for]{display:none}
+    #help,#area,#cad,#gear,#gearRow,.pc{display:none!important}
     #tl,#tr{background:none;border:0;padding:0;text-shadow:0 1px 4px rgba(0,0,0,.7);pointer-events:none}
     #mini{left:var(--l);top:var(--t);right:auto;bottom:auto;width:74px;height:74px;border-width:1.5px;box-shadow:none;opacity:.88;pointer-events:none}
     #tl{left:calc(var(--l) + 84px);top:calc(var(--t) + 4px);max-width:38vw}
@@ -107,7 +129,7 @@
     #tr{right:calc(var(--r) + 54px);top:calc(var(--t) + 2px);min-width:0;white-space:nowrap}
     #spd{font-size:32px;line-height:40px}
     #spd+small{color:var(--fg);font-size:11px;margin-left:3px}
-    #bMenu{display:grid;place-items:center;position:fixed;right:var(--r);top:var(--t);width:44px;height:44px;padding:0;border-radius:50%;z-index:4}
+    #bMenu{width:44px;height:44px;border-radius:50%}#bl button[data-k]::after{display:none}
     #bMenu,#touch button{background:rgba(14,17,22,.26);border:1px solid rgba(255,255,255,.28)}
     svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;display:block;pointer-events:none;filter:drop-shadow(0 1px 2px rgba(0,0,0,.45))}
     #touch{display:block;position:fixed;inset:0;pointer-events:none}
@@ -132,15 +154,9 @@
     #touch .foot{display:none!important}
     body.walk #touch [data-t=wheelie],body.walk #touch [data-t=hop]{display:none}
     body.walk #touch .foot{display:grid!important;right:calc(var(--r) + 12px);bottom:calc(var(--b) + 88px);width:50px;height:50px}
-    #bl{display:none;left:auto;right:var(--r);top:calc(var(--t) + 52px);bottom:auto;width:min(300px,calc(100vw - 28px));max-width:none;max-height:calc(100dvh - var(--t) - 66px);overflow-y:auto;grid-template-columns:1fr 1fr;gap:8px;padding:10px;z-index:4;background:rgba(14,17,22,.88);scrollbar-width:none}
     body.manual #gearRow{display:flex;pointer-events:auto;margin-top:4px}body.manual #gear{display:block;font-size:11px;color:var(--fg)}#gearRow button{width:42px;height:36px;background:rgba(14,17,22,.26)}
-    body.menu #bl{display:grid}
-    body.menu #touch{opacity:.25}body.menu #combo{opacity:0}#bRoom{grid-column:1/-1}
-    #roomBox{position:static;grid-column:1/-1;width:auto;background:rgba(255,255,255,.05);padding:10px}
-    #roomBox .row button{width:auto;flex:none;min-width:84px}
-    #bl button,#bl select{min-height:42px;padding:6px 8px;font-size:13px;width:100%}
-    #groupBox{background:none;position:static;grid-column:1/-1;background:none;border:0;padding:2px 4px;min-width:0}
-    #groupBox label{min-height:34px}
+    body.menu #touch{opacity:.25}body.menu #combo{opacity:0}body.menu #tr{visibility:hidden}
+    #bl .mt{height:60px}#bl button,#bl .rw{min-height:44px;font-size:14px}#bl .mn>.hp2{grid-column:auto}#groupBox label{min-height:36px}
     #attr{left:50%;right:auto;bottom:4px;transform:translateX(-50%);font-size:9px;opacity:.7;white-space:nowrap}
     #toast{top:calc(var(--t) + 84px);max-width:min(80vw,340px);font-size:12px;padding:8px 12px}
     #combo{top:calc(var(--t) + 4px)}#comboA{font-size:20px}#comboB{font-size:13px}
@@ -166,7 +182,7 @@
     #touch [data-t=bell],body.analog #touch [data-t=bell]{bottom:calc(var(--b) + 84px);width:62px;height:62px}
     #stick{width:190px;height:74px;border-radius:37px}#knob{width:64px;height:64px;margin:-32px}
   }
-  @media (pointer:coarse) and (orientation:landscape) and (max-height:480px){#raceBox.open{display:grid;grid-template-columns:auto 1fr;align-items:center;width:min(480px,calc(100vw - 28px));padding:12px 14px}#raceBox>:not(.lb,.seg){grid-column:1/-1}#bl{width:min(440px,calc(100vw - 28px));grid-template-columns:repeat(3,1fr)}body #bRoom{grid-column:span 2}}
+  @media (pointer:coarse) and (orientation:landscape) and (max-height:480px){#raceBox.open{display:grid;grid-template-columns:auto 1fr;align-items:center;width:min(480px,calc(100vw - 28px));padding:12px 14px}#raceBox>:not(.lb,.seg){grid-column:1/-1}#bl{--mw:430px}#bl .mt{height:54px}}
   /* ---------- lobi ---------- */
   #lobi{display:none}
   body.lobi>*:not(#c,#lobi,#toast,#attr,#load){display:none!important}
@@ -183,6 +199,9 @@
   #lobi .kerb{height:7px;width:132px;margin-top:10px;background:repeating-linear-gradient(90deg,#ffc93c 0 22px,#15171b 22px 44px)}
   #lobi .ics{display:flex;gap:10px}
   #lobi .ic{height:46px;min-width:46px;padding:0 14px;border-radius:12px;background:var(--k);display:flex;align-items:center;justify-content:center;font-weight:600;font-size:15px}
+  #lobi .nm{gap:9px}#lobi .nm span{max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  body.lobi-pan #lobi .nm{display:none}@media (orientation:landscape){body.lobi-pan #lobi .pan:has(.name){bottom:auto}}
+  #lobi .name{width:100%;font:inherit;font-size:22px;font-weight:700;color:#fff;background:rgba(255,255,255,.1);border:0;border-radius:12px;padding:14px 16px;-webkit-user-select:text;user-select:text}#lobi .name:focus{outline:3px solid var(--ku)}#lobi .name::placeholder{color:#a8b0bd;font-weight:500}
   #lobi [hidden]{display:none!important}
   #lobi .menu{position:absolute;left:var(--x);top:clamp(112px,20vh,182px);width:400px;display:grid;gap:12px}
   #lobi .m{display:flex;gap:16px;align-items:center;padding:17px 20px;border-radius:16px;background:var(--k);transition:background .15s}
@@ -226,6 +245,7 @@
   @media (orientation:portrait){
     body.lobi #lobi{--x:16px;--y:max(16px,env(safe-area-inset-top));background:linear-gradient(0deg,rgba(12,15,20,.78),rgba(12,15,20,0) 66%)}body.lobi #attr{left:50%;bottom:4px;transform:translateX(-50%)}
     #lobi h1{font-size:23px}#lobi .kerb{height:5px;width:92px;margin-top:7px}#lobi .rec{display:none}
+    #lobi .nm{position:absolute;right:0;top:54px}
     #lobi .menu{top:auto;bottom:calc(max(22px,env(safe-area-inset-bottom)) + 132px);right:var(--x);width:auto;gap:8px}#lobi .m{padding:9px 16px;border-radius:14px}#lobi .m svg{width:27px;height:27px}#lobi .m b{font-size:18px}#lobi .m i{font-size:14px}
     #lobi .from{right:var(--x);bottom:calc(max(22px,env(safe-area-inset-bottom)) + 72px)}#lobi .from .lab{display:none}#lobi .chips button{flex:1;text-align:center;padding:12px 6px;font-size:14px}
     #lobi .end{left:var(--x);bottom:max(22px,env(safe-area-inset-bottom));gap:8px}#lobi .me{height:60px;border-radius:14px;padding:0 13px 0 9px;gap:11px}#lobi .me u{padding:8px;border-radius:10px}#lobi .me svg{width:25px;height:25px}#lobi .me s{width:15px;height:15px;border-width:2px}#lobi .me b{font-size:16px;width:min-content;white-space:normal}#lobi .me i{display:none}#lobi .go{flex:1;justify-content:center;font-size:21px;padding:0;height:60px;border-radius:14px}#lobi .go svg{width:21px;height:21px}
@@ -245,37 +265,63 @@
   <div id="gear">Gigi -</div>
   <div id="gearRow"><button id="gDown" aria-label="Turun gigi">−</button><button id="gUp" aria-label="Naik gigi">+</button></div>
 </div>
-<div id="help" class="card">
-  <b>W/↑</b> kayuh, ketuk cepat berulang untuk kayuh berdiri dan ngebut · <b>Shift</b> sprint · <b>A D/← →</b> belok · <b>S/↓</b> rem, tahan saat berhenti untuk mundur · <b>Spasi</b> lompat · <b>X</b> tahan untuk wheelie · <b>T</b> turun / naik sepeda (lalu <b>W S</b> menuntun) · <b>G</b> semua turun / naik · <b>K</b> bel · <b>L</b> balapan · <b>B</b> kayuh mundur · <b>Q E</b> gigi · <b>C</b> kamera (belakang, dekat, jauh, samping, mata) · <b>geser layar</b> putar kamera · <b>roda</b> zoom · <b>klik 2×</b> kamera awal · <b>M</b> suara · <b>R</b> ke titik kumpul · <b>F</b> layar penuh · <b>H</b> sembunyikan
-</div>
-<div id="bl" class="card">
-  <button id="bLobby">Lobi</button>
-  <button id="bRoom">Main bareng</button>
-  <button id="bRace">Balapan</button>
-  <label for="rider">Sepeda</label><select id="rider"></select>
-  <button id="bCam">Kamera: Belakang</button>
-  <button id="bSound">Suara: mati</button>
-  <button id="bGroup">Rombongan</button>
-  <button id="bCar">Kendaraan: ramai</button>
-  <button id="bEco">Hemat daya: mati</button>
-  <button id="bGear" style="display:none">Gigi: otomatis</button>
-  <button id="bSteer" style="display:none">Belok: tombol</button>
-  <button id="bWalk" style="display:none">Turun sepeda</button>
-  <button id="bAllWalk">Semua turun</button>
-  <button id="bMeet" style="display:none">Ke titik kumpul</button>
-  <button id="bFull">Layar penuh</button>
+<div id="help" class="card"><b>W</b> kayuh · <b>A D</b> belok · <b>S</b> rem · <b>Spasi</b> lompat · <b>Tab</b> menu</div>
+<div id="bl" class="card" role="dialog" aria-label="Menu">
+  <div class="mt">Menu</div>
+  <div class="mn">
+    <button id="bGo" class="half go">Lanjut gowes</button>
+    <button id="bRace" class="half" data-k="L">Balapan</button>
+    <button id="bRoom" class="half">Main bareng</button>
+    <button id="bLobby" class="half">Kembali ke lobi</button>
+    <div id="roomBox"></div>
+    <h2>Sepeda dan teman</h2>
+    <label class="rw" for="rider"><span>Sepeda</span><select id="rider"></select></label>
+    <button id="bGroup">Rombongan</button>
+    <div id="groupBox"></div>
+    <button id="bWalk" class="half" data-k="T">Turun sepeda</button>
+    <button id="bAllWalk" class="half" data-k="G">Semua turun</button>
+    <button id="bMeet" data-k="R" style="display:none">Ke titik kumpul</button>
+    <h2>Tampilan dan suara</h2>
+    <button id="bCam" class="hp2" data-k="C"></button>
+    <button id="bSound" class="hp2" data-k="M"></button>
+    <button id="bCar" class="hp2"></button>
+    <button id="bEco" class="hp2"></button>
+    <button id="bGear" class="hp2" style="display:none"></button>
+    <button id="bSteer" class="hp2" style="display:none"></button>
+    <button id="bFull" data-k="F">Layar penuh</button>
+    <h2 class="pc">Bantuan</h2>
+    <button id="bKeys" class="pc" data-k="H" aria-expanded="false" aria-controls="keys">Daftar tombol</button>
+    <dl id="keys" class="pc" hidden>
+      <dt>W / ↑</dt><dd>kayuh; ketuk cepat berulang untuk kayuh berdiri</dd>
+      <dt>Shift</dt><dd>sprint</dd>
+      <dt>A D / ← →</dt><dd>belok</dd>
+      <dt>S / ↓</dt><dd>rem; tahan saat berhenti untuk mundur</dd>
+      <dt>Spasi</dt><dd>lompat</dd>
+      <dt>X</dt><dd>tahan untuk wheelie</dd>
+      <dt>T</dt><dd>turun atau naik sepeda, lalu W S menuntun</dd>
+      <dt>G</dt><dd>semua turun atau naik</dd>
+      <dt>K</dt><dd>bel</dd>
+      <dt>L</dt><dd>balapan</dd>
+      <dt>B</dt><dd>kayuh mundur</dd>
+      <dt>Q E</dt><dd>turun, naik gigi</dd>
+      <dt>C</dt><dd>ganti kamera</dd>
+      <dt>Mouse</dt><dd>geser: putar kamera; roda: zoom; klik 2×: kamera awal</dd>
+      <dt>M</dt><dd>suara</dd>
+      <dt>R</dt><dd>ke titik kumpul</dd>
+      <dt>F</dt><dd>layar penuh</dd>
+      <dt>Tab / Esc</dt><dd>buka atau tutup menu</dd>
+    </dl>
+  </div>
 </div>
 <div id="race" class="card"><div id="rPos"></div><div><div id="rTime"></div><div id="rLap"></div></div><div id="rGap"></div></div>
 <ol id="raceBoard" class="card" aria-label="Urutan balapan"></ol>
 <button id="raceHint" style="display:none"></button>
 <div id="count" aria-live="assertive"></div>
 <div id="raceBox" class="card"></div>
-<div id="groupBox" class="card"></div>
-<div id="roomBox" class="card"></div>
 <canvas id="mini" width="380" height="380"></canvas>
 <div id="attr"></div>
 <div id="toast" class="card"></div>
-<button id="bMenu" aria-label="Menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14M5 16h14"/></svg></button>
+<button id="bMenu" aria-label="Menu" aria-expanded="false" aria-controls="bl"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="o" d="M5 8h14M5 16h14"/><path class="x" d="M6 6l12 12M18 6L6 18"/></svg></button>
 <div id="touch">
   <div id="stick" role="slider" aria-label="Belok, geser ke kiri atau kanan" aria-valuemin="-1" aria-valuemax="1" aria-valuenow="0"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg><div id="knob"></div><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></div>
   <button data-t="left" aria-label="Belok kiri"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>

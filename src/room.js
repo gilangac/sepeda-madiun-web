@@ -55,7 +55,9 @@ export class Room {
   get guest() { return this.inside && !this.net.host; }
   get players() { return this.net.list.filter(q => !q.b); }
   get bikes() { return [...this.remotes.values()].filter(r => r.ready); }
-  me() { return { n: cleanName(this.name || this.g.riderName()), r: this.g.riderIndex() }; }
+  me() { return { n: cleanName(this.name.trim() || this.g.riderName()), r: this.g.riderIndex() }; }
+  // nama pemain, diisi di lobi atau di panel ini; kosong = nama pemilik sepedanya
+  setName(v) { this.name = v.trim() && cleanName(v); try { localStorage.setItem('madiun_nama', this.name); } catch (_) {} this.g.named(); this.hello(); this.draw(); }
   hello() { this.net.hello(this.me(), this.net.host || !this.net.on ? this.g.bots() : []); }
 
   async go(code) {
@@ -117,7 +119,7 @@ export class Room {
     if (this.state === 'sambung') { B.append(el('div', this.msg, 'mut'), btn('Batal', () => this.leave())); return; }
     if (!this.inside) {
       const n = el('input'); n.id = 'inName'; n.maxLength = 14; n.placeholder = 'Nama kamu'; n.value = this.name || this.g.riderName(); n.autocomplete = 'off'; n.setAttribute('aria-label', 'Nama kamu');
-      n.oninput = () => { this.name = n.value; try { localStorage.setItem('madiun_nama', n.value); } catch (_) {} };
+      n.oninput = () => { this.name = n.value; try { localStorage.setItem('madiun_nama', n.value); } catch (_) {} this.g.named(); };
       const c = el('input'); c.id = 'inCode'; c.maxLength = 5; c.placeholder = 'Kode'; c.value = this.want || ''; c.autocomplete = 'off'; c.autocapitalize = 'characters'; c.setAttribute('aria-label', 'Kode ruang'); c.oninput = () => { c.value = cleanCode(c.value); this.want = c.value; };
       const join = () => { if (cleanCode(c.value).length < 5) { this.g.toast('Kode ruang 5 huruf/angka.'); c.focus(); return; } this.go(cleanCode(c.value)); };
       c.onkeydown = e => { if (e.key === 'Enter') join(); };
