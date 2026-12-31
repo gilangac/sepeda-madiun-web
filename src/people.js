@@ -34,6 +34,8 @@ export class People {
   static async load(url, dims) { const g = await loadGLTF(url); return { scene: g.scene, dims }; }
 
   constructor({ scene: src, dims }, map, world, { count, far, lite }) {
+    const base = count; if (map.crowd) count += lite ? 8 : 24;            // tambahan yang hanya muncul di taman bantaran
+    this.base = this.cap = base; this.crowd = map.crowd;
     this.D = dims; this.world = world; this.n = count; this.far = far; this.group = new THREE.Group(); this.r = rng(77); this.sets = [];
     const add = (part, slot, geo, shadow) => {
       const m = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({ roughness: slot === 'skin' ? .62 : .85, envMapIntensity: .5, side: THREE.DoubleSide }), count);
@@ -58,7 +60,7 @@ export class People {
 
     this.paths = this.buildPaths(map); this.index();
     this.list = Array.from({ length: count }, (_, i) => ({ i, look: look(this.r), on: false, g: this.r(), amp: 0, ox: 0, oz: 0, tx: 0, tz: 0, sideT: 0, down: null }));
-    this.paint(); this.first = true;
+    this.paint(); this.first = true; for (const q of this.sets) q.m.count = this.cap;
     this.zebras = world.sig.zebras;
   }
 
@@ -102,6 +104,7 @@ export class People {
       }
       flush();
     };
+    for (const q of map.walks || []) trace(q.p, q.off, 4);
     for (const r of map.roads) {
       if (['trunk', 'primary', 'secondary'].includes(r.t)) for (const k of [-1, 1]) trace(r.p, k * (r.w / 2 + 1.1), 3);
       else if (['footway', 'pedestrian', 'path'].includes(r.t)) trace(r.p, 0, 4);
@@ -117,7 +120,7 @@ export class People {
 
   /* ---------- muncul dan pindah ---------- */
   spawn(p, px, pz, cam, dir) {
-    const R = this.r, hidden = (x, z) => { const dx = x - cam.x, dz = z - cam.z, d = Math.hypot(dx, dz); return this.first ? d > 7 : (dx * dir.x + dz * dir.z) / d < .25 ? d > 16 : d > this.far * .72; };
+    const R = this.r, hidden = (x, z) => { const dx = x - cam.x, dz = z - cam.z, d = Math.hypot(dx, dz); return this.first ? d > 7 : (dx * dir.x + dz * dir.z) / d < .25 ? d > 16 : d > (this.busy ? Math.max(40, this.far * .6) : this.far * .72); };
     Object.assign(p, { on: false, down: null, ox: 0, oz: 0, tx: 0, tz: 0, sideT: 0, z: null, idle: 0, sp: (p.look.h < 1.4 ? 1.0 : 1.05) + R() * .4 });
     for (const z of this.zebras) {
       if (Math.hypot(z.x - px, z.z - pz) > this.far || this.list.filter(o => o.on && o.z === z).length >= (z.sig ? 2 : 3)) continue;
@@ -125,7 +128,7 @@ export class People {
       Object.assign(p, { on: true, z, side, q: side ? z.len : 0, lat: (R() - .5) * 1.7, wait: 1 + R() * 4, cross: false }); this.zpos(p); return;
     }
     for (let k = 0; k < 10; k++) {
-      const a = R() * 6.283, d = (this.first ? 9 : 16) + R() * (this.far - 20), g = this.grid.get(Math.floor((px + Math.cos(a) * d) / 16) * 9973 + Math.floor((pz + Math.sin(a) * d) / 16)); if (!g) continue;
+      const a = this.busy && R() < .75 ? Math.atan2(dir.z, dir.x) + (R() - .5) * 1.6 : R() * 6.283, d = (this.first ? 9 : 16) + R() * (this.far - 20), g = this.grid.get(Math.floor((px + Math.cos(a) * d) / 16) * 9973 + Math.floor((pz + Math.sin(a) * d) / 16)); if (!g) continue;
       const [pk, i] = g[Math.floor(R() * g.length)], P = this.paths[pk]; if (R() * 4 > P.w || !hidden(...P.p[i])) continue;
       if (this.list.some(o => o.on && Math.hypot(o.x - P.p[i][0], o.z0 - P.p[i][1]) < 1.6)) continue;
       Object.assign(p, { on: true, path: P.p, s: Math.min(i, P.p.length - 1.01), way: R() < .5 ? 1 : -1, idle: R() < .12 ? 5 + R() * 20 : 0 }); this.ppos(p); p.h = p.ht; return;
@@ -160,10 +163,14 @@ export class People {
   /* ---------- tiap frame ---------- */
   // cars: kendaraan; pejalan menunggu sampai aman sebelum menyeberang
   step(dt, px, pz, cam, dir, bikes, cars = []) {
-    const movers = [...bikes, ...cars];
-    let born = this.first ? 99 : 1;
+    const movers = [...bikes, ...cars], cap = this.crowd?.(px, pz) ? this.n : this.base; if (cap !== this.cap) { this.cap = cap; for (const q of this.sets) q.m.count = cap; }
+    // di taman yang ramai, yang sudah terlewati cepat dipindah ke depan supaya jalan di depan pemain tidak kosong
+    this.busy = cap > this.base; const drop = this.busy ? .3 : .6;
+    if (Math.hypot(px - this.lx, pz - this.lz) > 40) { this.first = true; for (const p of this.list) p.on = false; }          // pemain baru dipindahkan
+    this.lx = px; this.lz = pz; let born = this.first ? 99 : 1;
     for (const p of this.list) {
-      if (p.on) { const dx = p.wx - cam.x, dz = p.wz - cam.z, d = Math.hypot(dx, dz); if (d > this.far * 1.15 || (d > this.far * .6 && (dx * dir.x + dz * dir.z) / d < 0)) p.on = false; }
+      if (p.i >= cap) { p.on = false; p.wx = p.wz = 1e6; continue; }
+      if (p.on) { const dx = p.wx - cam.x, dz = p.wz - cam.z, d = Math.hypot(dx, dz); if (d > this.far * 1.15 || (d > this.far * drop && (dx * dir.x + dz * dir.z) / d < 0)) p.on = false; }
       if (!p.on) { if (born-- > 0) this.spawn(p, px, pz, cam, dir); if (!p.on) { p.wx = p.wz = 1e6; continue; } }
       let v = 0;
       if (p.down) { p.down.t += dt; if (p.down.t > p.down.end) p.down = null; }
@@ -219,6 +226,7 @@ export class People {
     const fr = {};
     const seg = (name, A, E, front) => { y.subVectors(A, E).normalize(); x.copy(front).addScaledVector(y, -front.dot(y)).normalize(); z.crossVectors(x, y); (fr[name] = fr[name] || new THREE.Matrix4()).makeBasis(x, y, z).scale(sc).setPosition(A).premultiply(B); };
     for (const p of this.list) {
+      if (p.i >= this.cap) continue;
       const L = p.look, s = L.h / 1.7;
       if (!p.on || Math.hypot(p.wx - cam.x, p.wz - cam.z) > this.far * 1.2) { for (const q of this.sets) q.m.setMatrixAt(p.i, O); continue; }
       sc.setScalar(s);

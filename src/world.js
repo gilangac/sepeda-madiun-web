@@ -8,6 +8,7 @@ import { planSignals, buildSignals } from './signals.js';
 import { wetRoad, weather, lawn } from './surface.js';
 import { prepLandmarks, buildLandmarks } from './landmarks.js';
 import { prepPahlawan, buildPahlawan } from './pahlawan.js';
+import { prepBantaran, buildBantaran } from './bantaran.js';
 import { buildTrees, buildGrass, buildDrift, buildBirds } from './nature.js';
 
 const TEX = {};
@@ -41,7 +42,7 @@ function textures() {
 
 /* ---------- dunia ---------- */
 export function buildWorld(map, scene, renderer, opt = {}) {
-  const mark0 = prepLandmarks(map), pahlawan = prepPahlawan(map);
+  const mark0 = prepLandmarks(map), pahlawan = prepPahlawan(map), bantaran = prepBantaran(map);
   const T = textures();
   const R = map.area.r;
   const group = new THREE.Group();
@@ -147,6 +148,8 @@ export function buildWorld(map, scene, renderer, opt = {}) {
   const clear = (x, z, d) => !sig.list.some(q => { const a = (x - q.px) * q.ux + (z - q.pz) * q.uz, b = (z - q.pz) * q.ux - (x - q.px) * q.uz; return a > -14 && a < d && Math.abs(b) < d; }) && !sig.zebras.some(q => [q.a, q.b].some(e => Math.hypot(e[0] - x, e[1] - z) < 1.8));
   let street = null;
   if (pahlawan) { const g = new THREE.Group(); group.add(g); street = buildPahlawan(map, g, pahlawan, { ...opt, roadDist, extra, clear, zebras: sig.zebras }); extra.push(...street); }
+  let riverside = null;
+  if (bantaran) { const g = new THREE.Group(); group.add(g); riverside = buildBantaran(map, g, bantaran, { ...opt, roadDist }); extra.push(...riverside); }
   map.trees = map.trees.filter(([x, z]) => clear(x, z, 4)); map.lamps = map.lamps.filter(([x, z]) => clear(x, z, 1.2) && roadDist(x, z) > -.05);   // tiang yang di peta berdiri di aspal ikut dibuang
   for (const q of sig.list) for (const [x, z] of [[q.px, q.pz], ...(q.more || [])]) extra.push({ circle: [x, z, q.fwd ? .2 : .14] });
   kit.traverse(o => { if (o.isMesh && o.material.vertexColors && !o.material.transparent && !o.material.alphaTest) weather(o.material); });
@@ -166,10 +169,10 @@ export function buildWorld(map, scene, renderer, opt = {}) {
   const signals = buildSignals(sig); group.add(signals);
   group.add(drift); if (grassFx) group.add(grassFx);
   group.add(buildBirds(park ? -20 : 0, 0, opt.lite ? 14 : 26));
-  const update = (x, z, cam) => { street?.update(cam.x, cam.z); drift.userData.update(cam); if (grassFx) grassFx.userData.update(cam.x + (x - cam.x) * 1.5, cam.z + (z - cam.z) * 1.5); };
+  const update = (x, z, cam) => { street?.update(cam.x, cam.z); riverside?.update(cam.x, cam.z); drift.userData.update(cam); if (grassFx) grassFx.userData.update(cam.x + (x - cam.x) * 1.5, cam.z + (z - cam.z) * 1.5); };
 
   const colliders = Object.assign(buildColliders(map, extra), { bumps });
-  return { group, update, street: street?.plan, bumps, signals, sig, route: buildRoute(map, colliders), roadDist, buildRoadDist, colliders, roadIndex: buildRoadIndex(map) };
+  return { group, update, street: street?.plan, riverside, bumps, signals, sig, route: buildRoute(map, colliders), roadDist, buildRoadDist, colliders, roadIndex: buildRoadIndex(map) };
 }
 
 // kanstin hitam-putih di tepi jalan besar (kuning-hitam di sekitar alun-alun, pelangi di depan pendopo); terputus di persimpangan

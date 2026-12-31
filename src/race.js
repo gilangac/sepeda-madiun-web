@@ -26,7 +26,7 @@ const $ = id => document.getElementById(id);
 function loop(map, { via: VIA, oneway }) {
   const N = new Map(), node = (x, z) => { const k = Math.round(x * 5) + ',' + Math.round(z * 5); if (!N.has(k)) N.set(k, { x, z, adj: [] }); return N.get(k); };
   for (const r of map.roads) {
-    if (r.w < 5 || r.t === 'footway' || r.t === 'path') continue;
+    if (r.w < 5 || r.t === 'park' || r.t === 'footway' || r.t === 'path') continue;
     for (let i = 0; i < r.p.length - 2; i += 2) { const a = node(r.p[i], r.p[i + 1]), b = node(r.p[i + 2], r.p[i + 3]); if (a === b) continue; a.adj.push({ n: b, w: r.w, n0: r.n }); if (!r.o || !oneway) b.adj.push({ n: a, w: r.w, n0: r.n }); }
   }
   const all = [...N.values()].filter(n => n.adj.length), D = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);

@@ -147,6 +147,7 @@ export function buildGrass(map, count = 15000, span = 46) {
   for (const a of map.areas) if (!['grass', 'wood', 'pitch'].includes(a.t)) { path(a.p); g.closePath(); g.fill(); }
   for (const b of map.buildings) { path(b.p); g.closePath(); g.fill(); }
   for (const r of map.roads) { path(r.p); g.lineWidth = (r.w + (r.r >= 5 ? 4.8 : .9)) / (2 * R) * N; g.stroke(); }
+  for (const p of map.bare || []) { path(p); g.closePath(); g.fill(); }                    // lantai, pasir, dan tembok di dalam taman
   const mask = new THREE.CanvasTexture(cv); mask.flipY = false; mask.generateMipmaps = false; mask.minFilter = THREE.LinearFilter;
   const r = rng(3), P = [], Nn = [], H = [], ix = [];
   for (let k = 0; k < 6; k++) {

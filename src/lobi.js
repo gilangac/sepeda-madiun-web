@@ -9,6 +9,7 @@ const PLACES = [
   { id: 'alun', name: 'Alun-alun', pose: [-88.3, 9, .12, -83.9, 1, 9.6, -88.3, 1.28, 9.15, 50] },
   { id: 'tugu', name: 'Tugu 0 km', pose: [273, 139.5, Math.PI, 268.8, 1, 138.15, 273, 1.18, 138.75, 46], start: [246, 137.1, -.16] },
   { id: 'merlion', name: 'Merlion', pose: [437.5, -440.6, .1, 442, .9, -440, 437.5, 1.46, -440.6, 53], start: [398, -462.6, -.183] },
+  { id: 'bantaran', name: 'Bantaran', pose: [-187, -595, 0, -182.8, 1, -593.65, -187, 1.18, -594.25, 46], start: [-284, -595, 0] },
 ];
 const SIDE = [275, 139, Math.PI, 274.4, .8, 142.1, 275, .72, 139, 42];     // garasi: sepeda dari samping
 const svg = d => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
