@@ -14,6 +14,7 @@ import { Room, Remote } from './room.js';
 import { cleanCode } from './net.js';
 import { Race } from './race.js';
 import { Lobby } from './lobi.js';
+import { LobbyMusic } from './music.js';
 import { Rider, loadRiderAssets } from './rider.js';
 import { cacheShadows, lightShadows, pace, pacer } from './hemat.js';
 import { Buddy, Trail, Group, nameLabel, MAX_BUDDIES, cloneBikeAssets } from './group.js';
@@ -221,8 +222,8 @@ canvas.addEventListener('pointercancel', ptrUp);
 canvas.addEventListener('wheel', e => { const L = look[camMode]; L.zoom *= 1 + Math.sign(e.deltaY) * .08; clampLook(L); e.preventDefault(); }, { passive: false });
 
 /* ---------- suara ---------- */
-const audio = new RideAudio();
-function toggleSound() { const on = audio.toggle(); $('bSound').textContent = 'Suara: ' + (on ? 'nyala' : 'mati'); $('bSound').classList.toggle('on', on); }
+const audio = new RideAudio(), music = new LobbyMusic(audio);
+function toggleSound() { const on = audio.toggle(); music.sync(); try { localStorage.setItem('madiun_suara', on ? '1' : '0'); } catch (_) {} $('bSound').textContent = 'Suara: ' + (on ? 'nyala' : 'mati'); $('bSound').classList.toggle('on', on); }
 
 /* ---------- muat ---------- */
 let people = null, cars = null;
@@ -391,7 +392,7 @@ function setupRoom() {
 function setupLobby() {
   let told = false;
   lobby = new Lobby({
-    scene, camera, toast, audio, style, race, people, cars, step, goTo, room: () => room, ride: () => ride, buddies: () => buddies, riders: () => riders, rider: () => riders[$('rider').value] || { name: 'Saya' }, sound: toggleSound,
+    scene, camera, toast, audio, style, race, people, cars, step, goTo, room: () => room, ride: () => ride, buddies: () => buddies, riders: () => riders, rider: () => riders[$('rider').value] || { name: 'Saya' }, sound: toggleSound, music,
     pick: i => { $('rider').value = i; $('rider').onchange(); },
     go: s => { if (!s) { respawn(); camInit = false; return; } put(...s); cars.sweep(ride.x, ride.z, 12); placeBuddies(); },
     begin: () => { camInit = false; last = performance.now(); if (HP && !told) toast('Tahan Kayuh untuk jalan, ketuk cepat berulang untuk kayuh berdiri dan ngebut. Geser layar untuk memutar kamera.', 5500); told = true; },
@@ -658,4 +659,4 @@ new ResizeObserver(dock).observe($('bl'));
 function fit(k) { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); if (post) post.setSize(w * k, h * k); camera.aspect = w / h; camera.updateProjectionMatrix(); }
 function resize() { dock(); if (lobby?.on) lobby.dirty = true; else fit(dpr); }
 addEventListener('resize', resize); resize();
-window.__game = { get lobby() { return lobby; }, get cars() { return cars; }, get room() { return room; }, get race() { return race; }, goTo, adapt, perf, get people() { return people; }, style, audio, ringBell, bubbles, post, trail, group, get world() { return world; }, MOBILE, get dpr() { return dpr; }, get buddies() { return buddies; }, get meLabel() { return meLabel; }, get rider() { return rider; }, get map() { return map; }, get ride() { return ride; }, get bike() { return bike; }, step, keys, touch, camera, renderer, scene };
+window.__game = { music, get lobby() { return lobby; }, get cars() { return cars; }, get room() { return room; }, get race() { return race; }, goTo, adapt, perf, get people() { return people; }, style, audio, ringBell, bubbles, post, trail, group, get world() { return world; }, MOBILE, get dpr() { return dpr; }, get buddies() { return buddies; }, get meLabel() { return meLabel; }, get rider() { return rider; }, get map() { return map; }, get ride() { return ride; }, get bike() { return bike; }, step, keys, touch, camera, renderer, scene };

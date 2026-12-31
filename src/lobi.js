@@ -43,11 +43,14 @@ export class Lobby {
     this.pan = el('div', 'pan'); this.root.append(top, menu, from, end, this.pan);
     addEventListener('keydown', e => { if (!this.on) return; if (e.key === 'Escape' && this.panel) this.show(null); else if (e.key === 'Enter' && !this.panel && !/BUTTON|INPUT/.test(e.target.tagName)) this.start(); });
     document.addEventListener('visibilitychange', () => { if (!document.hidden) this.dirty = true; });
+    // browser baru mengizinkan suara setelah layar disentuh: sentuhan pertama di lobi menyalakannya, kecuali pemain pernah mematikannya
+    const wake = e => { removeEventListener('click', wake, true); removeEventListener('keydown', wake, true); let off = false; try { off = localStorage.getItem('madiun_suara') === '0'; } catch (_) {} if (!this.on || off || g.audio.on || this.snd.contains(e.target) || e.key === 'm' || e.key === 'M') return; g.sound(); this.fill(); };
+    addEventListener('click', wake, true); addEventListener('keydown', wake, true);
   }
 
-  open(panel = null) { this.on = true; document.body.classList.add('lobi'); document.body.classList.remove('menu'); this.show(panel); this.shot(); }
+  open(panel = null) { this.on = true; this.g.music.play(); document.body.classList.add('lobi'); document.body.classList.remove('menu'); this.show(panel); this.shot(); }
   close() {
-    if (!this.on) return; this.lend(); this.on = false; this.panel = null; this.cam = null; document.body.classList.remove('lobi', 'lobi-pan');
+    if (!this.on) return; this.g.music.stop(); this.lend(); this.on = false; this.panel = null; this.cam = null; document.body.classList.remove('lobi', 'lobi-pan');
     this.g.camera.clearViewOffset(); this.g.sharp(false);
   }
   // berangkat; tamu di ruang orang lain muncul di dekat tuan ruang
