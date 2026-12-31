@@ -18,7 +18,7 @@ const IC = {
   map: '<path d="M12 21s7-6.500 7-11.500A7 7 0 0 0 5 9.500C5 14.500 12 21 12 21z"/><circle cx="12" cy="9.500" r="2.500"/>', gear: '<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>',
   on: '<path d="M4 10v4h4l5 4V6L8 10zM16.500 9a4 4 0 0 1 0 6"/>', off: '<path d="M4 10v4h4l5 4V6L8 10zM17 10l4 4M21 10l-4 4"/>', go: '<path d="M5 12h14M13 6l6 6-6 6"/>', back: '<path d="M15 5l-7 7 7 7"/>',
 };
-const TITLE = { balap: 'Balapan', bareng: 'Main bareng', garasi: 'Garasi', atur: 'Pengaturan' };
+const TITLE = { balap: 'Balapan', bareng: 'Main bareng', garasi: 'Pilih sepeda', atur: 'Pengaturan' };
 
 export class Lobby {
   // g: jembatan ke main.js (lihat pemakaiannya di sana)
@@ -38,7 +38,7 @@ export class Lobby {
     const from = el('div', 'from', '<div class="lab">Berangkat dari</div>'); this.chips = el('div', 'chips'); this.chips.setAttribute('role', 'group'); this.chips.setAttribute('aria-label', 'Berangkat dari');
     for (const p of PLACES) this.chips.append(el('button', '', p.name, () => { this.place = p; try { localStorage.setItem('madiun_berangkat', p.id); } catch (_) {} this.fill(); this.dirty = true; }));
     from.append(this.chips);
-    const end = el('div', 'end'); this.me = el('div', 'me', '<span><b></b><i></i></span>'); this.me.append(el('button', '', 'Garasi', () => this.show('garasi')));
+    const end = el('div', 'end'); this.me = el('button', 'me', `<u>${svg(IC.bike)}<s></s></u><span><b>Pilih sepeda</b><i></i></span>`, () => this.show('garasi'));
     end.append(this.me, el('button', 'go', 'Mulai gowes' + svg(IC.go), () => this.start()));
     this.pan = el('div', 'pan'); this.root.append(top, menu, from, end, this.pan);
     addEventListener('keydown', e => { if (!this.on) return; if (e.key === 'Escape' && this.panel) this.show(null); else if (e.key === 'Enter' && !this.panel && !/BUTTON|INPUT/.test(e.target.tagName)) this.start(); });
@@ -74,7 +74,7 @@ export class Lobby {
     this.snd.innerHTML = svg(on ? IC.on : IC.off); this.snd.setAttribute('aria-label', on ? 'Matikan suara' : 'Nyalakan suara');
     this.rec.textContent = 'Rekor gaya ' + Math.round(best).toLocaleString('id-ID'); this.rec.hidden = !best;
     [...this.chips.children].forEach((b, i) => { const k = PLACES[i] === this.place; b.classList.toggle('on', k); b.setAttribute('aria-pressed', k); });
-    this.me.querySelector('b').textContent = who.name; this.me.querySelector('i').textContent = 'Troy 16+';
+    this.me.querySelector('i').textContent = who.name + ' · Troy 16+'; this.me.querySelector('s').style.background = who.cfg?.mats?.MAT_Frame_Main?.[0] || '#999';
     this.back.lastChild.textContent = TITLE[this.panel] || ''; this.back.setAttribute('aria-label', 'Kembali ke lobi');
     if (!this.panel) return;
     this.lend(); pan.replaceChildren(); const big = (t, fn) => pan.append(el('div', 'sp'), el('button', 'big', t, fn)), lab = t => pan.append(el('div', 'lab', t));

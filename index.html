@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>Sepeda Madiun — Tahap 0</title>
+<title>Sepeda Madiun</title>
 <meta name="claude:search" content="Game 3D bersepeda lipat di jalan-jalan kota yang dibangun dari peta OpenStreetMap, dengan rumah beratap genteng, ruko, pohon peneduh dan alun-alun. Pemain mengayuh, memindah gigi, mengerem dan berbelok dengan sepeda yang miring di tikungan, sambil melihat kecepatan, nama jalan dan minimap. Mirip simulator bersepeda santai pagi hari dengan kamera orang ketiga.">
 
 <style>
@@ -174,7 +174,7 @@
   body.lobi-pan #lobi{background:linear-gradient(180deg,rgba(12,15,20,.45),rgba(12,15,20,0) 24%)}
   body.lobi #toast{z-index:8;top:24px}
   @media (orientation:landscape){body.lobi-pan #toast{left:30%;top:88px;max-width:42vw}}
-  body.lobi #attr{z-index:8;left:var(--ax,48px);right:auto;bottom:14px;transform:none}
+  body.lobi #attr{z-index:8;white-space:nowrap;left:var(--ax,48px);right:auto;bottom:14px;transform:none}
   #lobi button{font:inherit;color:inherit;border:0;background:none;padding:0;text-align:left}
   #lobi button:focus-visible{outline:3px solid #fff;outline-offset:3px}
   #lobi svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none;filter:none}
@@ -189,12 +189,12 @@
   #lobi .m svg{width:32px;height:32px}#lobi .m b{display:block;font-size:22px;font-weight:700;line-height:1.2}#lobi .m i{font-style:normal;font-size:15px;color:#d5d9e0}
   #lobi .m.on{background:var(--ku);color:var(--h)}#lobi .m.on i{color:#4a3c10}
   #lobi .m em{margin-left:auto;font-style:normal;font-size:13px;font-weight:700;padding:4px 10px;border-radius:20px;background:#fff;color:var(--h)}
-  @media (hover:hover){#lobi .m:not(.on):hover,#lobi .chips button:not(.on):hover,#lobi button.ic:hover{background:rgba(44,50,61,.86)}#lobi .go:hover,#lobi .big:hover,#lobi .m.on:hover{background:#ffd766}}
+  @media (hover:hover){#lobi .me:hover{background:#e6e9ee}#lobi .m:not(.on):hover,#lobi .chips button:not(.on):hover,#lobi button.ic:hover{background:rgba(44,50,61,.86)}#lobi .go:hover,#lobi .big:hover,#lobi .m.on:hover{background:#ffd766}}
   #lobi .from{position:absolute;left:var(--x);bottom:48px}#lobi .lab{font-size:15px;margin-bottom:8px;font-weight:600}
   #lobi .chips{display:flex;gap:8px}#lobi .chips button{padding:10px 15px;border-radius:11px;background:var(--k);font-weight:600;font-size:15px;white-space:nowrap}#lobi .chips .on{background:#fff;color:var(--h)}
-  #lobi .end{position:absolute;right:var(--x);bottom:48px;display:flex;gap:44px;align-items:center}
-  #lobi .me{display:flex;gap:14px;align-items:center;background:var(--k);border-radius:14px;padding:10px 12px 10px 18px;white-space:nowrap}
-  #lobi .me b{font-size:19px;display:block;line-height:1.15}#lobi .me i{font-style:normal;font-size:14px;color:#d5d9e0}#lobi .me button{background:#fff;color:var(--h);border-radius:9px;padding:9px 14px;font-weight:700;font-size:15px}
+  #lobi .end{position:absolute;right:var(--x);bottom:48px;display:flex;gap:18px;align-items:center}
+  #lobi .me{display:flex;gap:14px;align-items:center;background:#fff;color:var(--h);border-radius:18px;padding:13px 24px 13px 14px;white-space:nowrap;box-shadow:0 10px 30px rgba(0,0,0,.3)}
+  #lobi .me u{position:relative;display:flex;text-decoration:none;background:var(--h);color:#fff;border-radius:12px;padding:10px}#lobi .me svg{width:32px;height:32px}#lobi .me s{position:absolute;right:-5px;bottom:-5px;width:18px;height:18px;border-radius:50%;border:3px solid #fff}#lobi .me b{font-size:21px;font-weight:800;display:block;line-height:1.15}#lobi .me i{font-style:normal;font-size:15px;color:#4d535d}
   #lobi .go{background:var(--ku);color:var(--h);border-radius:18px;font-size:28px;font-weight:800;padding:22px 46px;display:flex;gap:14px;align-items:center;box-shadow:0 10px 30px rgba(0,0,0,.3);white-space:nowrap}#lobi .go svg{width:28px;height:28px;stroke-width:3}
   #lobi .back,#lobi .pan{display:none}
   body.lobi-pan #lobi :is(.menu,.from,.end,.logo){display:none}
@@ -217,18 +217,18 @@
     #lobi h1{font-size:21px}#lobi .kerb{height:5px;width:92px;margin-top:6px}#lobi .ic{height:44px;min-width:44px;padding:0 11px}#lobi .rec{display:none}
     #lobi .menu{top:clamp(66px,20vh,110px);width:272px;gap:7px}#lobi .m{padding:7px 14px;gap:12px;border-radius:12px;min-height:50px}#lobi .m svg{width:24px;height:24px}#lobi .m b{font-size:16px}#lobi .m i{font-size:13px;display:block;line-height:1.15}#lobi .m em{font-size:12px;padding:3px 8px}
     #lobi .from{bottom:20px}#lobi .from .lab{display:none}#lobi .chips button{padding:11px 13px;font-size:14px;min-height:42px}
-    #lobi .end{bottom:20px;gap:20px}#lobi .go{font-size:21px;padding:12px 26px;border-radius:14px}#lobi .go svg{width:20px;height:20px}#lobi .me{padding:6px 7px 6px 13px;gap:10px}#lobi .me b{font-size:15px}#lobi .me i{display:none}#lobi .me button{padding:8px 11px;font-size:14px}
+    #lobi .end{bottom:20px;gap:10px}#lobi .go{font-size:21px;padding:12px 26px;border-radius:14px}#lobi .go svg{width:20px;height:20px}#lobi .me{padding:6px 14px 6px 7px;gap:10px;border-radius:14px}#lobi .me u{padding:7px;border-radius:9px}#lobi .me svg{width:23px;height:23px}#lobi .me s{width:14px;height:14px;border-width:2px}#lobi .me b{font-size:16px}#lobi .me i{font-size:12.5px;display:block;line-height:1.15}
     body.lobi-pan #lobi .back{font-size:20px;gap:11px}body.lobi-pan #lobi .pan{top:18px;bottom:20px;width:min(384px,50vw);padding:12px 16px;gap:6px;border-radius:16px}#lobi .pan .seg button,#lobi .who5 button{padding-top:7px;padding-bottom:7px;min-height:38px}#lobi .who5{grid-template-columns:repeat(3,1fr);gap:6px}#lobi .who5 button{gap:7px;padding-left:9px;padding-right:4px;font-size:14px}#lobi .who5 s{width:16px;height:16px}#lobi .pan .mut{font-size:13px}body.lobi-pan #lobi .ics{display:none}
     #lobi .pan .lb{margin-top:2px;font-size:14px}#lobi .pan .big{font-size:18px;padding:11px;position:sticky;bottom:0;border-radius:12px}
   }
-  @media (max-height:620px) and (max-width:760px) and (orientation:landscape){#lobi .me{background:none;padding:0}#lobi .me span{display:none}#lobi .end{gap:10px}#lobi .go{font-size:18px;padding:11px 18px}#lobi .chips{gap:6px}#lobi .chips button{padding:11px 10px;font-size:13px}}
+  @media (max-height:620px) and (max-width:760px) and (orientation:landscape){#lobi .me{padding-right:10px;gap:8px}#lobi .me b{font-size:14px}#lobi .me i{display:none}#lobi .end{gap:8px}#lobi .go{font-size:18px;padding:11px 18px}#lobi .chips{gap:6px}#lobi .chips button{padding:11px 10px;font-size:13px}}
   /* HP tegak: pengendara di atas, menu di bawah */
   @media (orientation:portrait){
     body.lobi #lobi{--x:16px;--y:max(16px,env(safe-area-inset-top));background:linear-gradient(0deg,rgba(12,15,20,.78),rgba(12,15,20,0) 66%)}body.lobi #attr{left:50%;bottom:4px;transform:translateX(-50%)}
     #lobi h1{font-size:23px}#lobi .kerb{height:5px;width:92px;margin-top:7px}#lobi .rec{display:none}
     #lobi .menu{top:auto;bottom:calc(max(22px,env(safe-area-inset-bottom)) + 132px);right:var(--x);width:auto;gap:8px}#lobi .m{padding:9px 16px;border-radius:14px}#lobi .m svg{width:27px;height:27px}#lobi .m b{font-size:18px}#lobi .m i{font-size:14px}
     #lobi .from{right:var(--x);bottom:calc(max(22px,env(safe-area-inset-bottom)) + 72px)}#lobi .from .lab{display:none}#lobi .chips button{flex:1;text-align:center;padding:12px 6px;font-size:14px}
-    #lobi .end{left:var(--x);bottom:max(22px,env(safe-area-inset-bottom));gap:8px}#lobi .me{background:none;padding:0}#lobi .me span{display:none}#lobi .me button{height:60px;border-radius:14px;padding:0 18px}#lobi .go{flex:1;justify-content:center;font-size:21px;padding:0;height:60px;border-radius:14px}#lobi .go svg{width:21px;height:21px}
+    #lobi .end{left:var(--x);bottom:max(22px,env(safe-area-inset-bottom));gap:8px}#lobi .me{height:60px;border-radius:14px;padding:0 13px 0 9px;gap:11px}#lobi .me u{padding:8px;border-radius:10px}#lobi .me svg{width:25px;height:25px}#lobi .me s{width:15px;height:15px;border-width:2px}#lobi .me b{font-size:16px;width:min-content;white-space:normal}#lobi .me i{display:none}#lobi .go{flex:1;justify-content:center;font-size:21px;padding:0;height:60px;border-radius:14px}#lobi .go svg{width:21px;height:21px}
     body.lobi-pan #lobi .pan{left:var(--x);width:auto;top:auto;bottom:max(22px,env(safe-area-inset-bottom));max-height:58vh;padding:18px}#lobi .pan .big{position:sticky;bottom:0}
     body.lobi-pan #lobi .back{font-size:22px}
   }
