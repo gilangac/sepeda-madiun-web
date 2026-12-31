@@ -32,9 +32,15 @@ E  | . . . . C#4 B3 C#4 E4`;
 const STEP = { C: 0, 'C#': 1, D: 2, 'D#': 3, E: 4, F: 5, 'F#': 6, G: 7, 'G#': 8, A: 9, 'A#': 10, B: 11 };
 const midi = n => STEP[n.slice(0, -1)] + 12 * (+n.at(-1) + 1), hz = m => 440 * 2 ** ((m - 69) / 12);
 
-function render() {
-  const bars = SCORE.trim().split('\n').map(l => { const [c, n] = l.split('|'), k = c.trim(); return { fill: k[0] === '*', ch: k.replace('*', ''), n: n.trim().split(/\s+/) }; }), len = bars.length * 4 * BEAT;
-  const Ctx = window.OfflineAudioContext || window.webkitOfflineAudioContext, ctx = new Ctx(1, Math.ceil((len + TAIL) * SR), SR), out = ctx.createGain(); out.gain.value = .5; out.connect(ctx.destination);
+async function render() {
+  const bars = SCORE.trim().split('\n').map(l => { const [c, n] = l.split('|'), k = c.trim(); return { fill: k[0] === '*', ch: k.replace('*', ''), n: n.trim().split(/\s+/) }; }), L = Math.round(bars.length * 4 * BEAT * SR), mix = new Float32Array(L);
+  // satu birama sekali gambar (jauh lebih ringan daripada seluruh lagu sekaligus); ekor suara menyambung ke birama berikutnya, dan yang terakhir ke awal lagu
+  for (let i = 0; i < bars.length; i++) { const x = await bar(bars, i), o = Math.round(i * 4 * BEAT * SR); for (let k = 0; k < x.length; k++) mix[(o + k) % L] += x[k]; }
+  return mix;
+}
+
+function bar(bars, i) {
+  const Ctx = window.OfflineAudioContext || window.webkitOfflineAudioContext, ctx = new Ctx(1, Math.ceil((4 * BEAT + TAIL) * SR), SR), out = ctx.createGain(); out.gain.value = .5; out.connect(ctx.destination);
   const real = new Float32Array([0, 0, 0, 0, 0, 0]), puls = ctx.createPeriodicWave(real, new Float32Array([0, 1, 0, .22, 0, .07]));      // kotak lembut ala mesin game lama
   // satu nada: serangan cepat, lalu meredup
   const note = (t, f, a, dec, dur, type = 'sine', dest = out) => { const o = ctx.createOscillator(), g = ctx.createGain(); if (type === 'puls') o.setPeriodicWave(puls); else o.type = type; o.frequency.value = f; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(a, t + .005); g.gain.setTargetAtTime(0, t + .008, dec); g.gain.setTargetAtTime(0, t + dur, .03); o.connect(g); g.connect(dest); o.start(t); o.stop(t + dur + .25); return o; };
@@ -45,8 +51,8 @@ function render() {
   const shake = (t, a) => { const b = ctx.createBufferSource(), g = ctx.createGain(); b.buffer = nb; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(a, t + .008); g.gain.setTargetAtTime(0, t + .012, .016); b.connect(g); g.connect(hp); b.start(t); };
   const tok = (t, f, a) => note(t, f, a, .018, .09), dug = (t, a) => { const o = note(t, 130, a, .07, .25); o.frequency.setValueAtTime(130, t); o.frequency.exponentialRampToValueAtTime(52, t + .09); };
 
-  bars.forEach((b, i) => {
-    const t0 = i * 4 * BEAT, root = STEP[b.ch.replace('m', '')], tri = [0, b.ch.endsWith('m') ? 3 : 4, 7], low = root + (root > 7 ? 24 : 36), at = q => t0 + q * E8 + (q % 2 ? .018 : 0);      // sedikit goyang di ketukan ganjil
+  {
+    const b = bars[i], t0 = 0, root = STEP[b.ch.replace('m', '')], tri = [0, b.ch.endsWith('m') ? 3 : 4, 7], low = root + (root > 7 ? 24 : 36), at = q => t0 + q * E8 + (q % 2 ? .018 : 0);      // sedikit goyang di ketukan ganjil
     // melodi satu oktaf di atas vokal; reff memakai suara mesin game
     for (let q = 0; q < 8; q++) { const n = b.n[q]; if (n === '.' || n === '-') continue; let d = 1; while (b.n[q + d] === '-') d++; const m = midi(n) + 12, reff = i >= 7 && i < 15; toy(at(q), m, reff ? .2 : .34, d * E8); if (reff) pip(at(q), m, .11, d * E8); }
     // bas melompat dasar-kuint, petikan akor di sela ketukan
@@ -54,11 +60,8 @@ function render() {
     for (const q of [1, 3, 5, 7]) tri.forEach((k, j) => { const m = 52 + ((root + k - 4 + 12) % 12) + 12; note(at(q) + j * .009, hz(m), .062, .07, .2, 'triangle'); });
     for (let q = 0; q < 8; q++) shake(at(q), q % 2 ? .16 : .08); dug(at(0), .4); dug(at(4), .3); tok(at(2), 900, .15); tok(at(6), 900, .15); tok(at(7), 1250, .1);
     if (b.fill) [0, 1, 2, 1].forEach((k, q) => { const m = 76 + ((root + tri[k] - 4 + 12) % 12); note(at(4 + q), hz(m + (q === 2 ? 12 : 0)), .1, .22, .7); });
-  });
-  // ekor suara dilebur ke awal supaya sambungan putarannya tidak terdengar
-  return new Promise((ok, no) => { ctx.oncomplete = e => ok(e.renderedBuffer); const p = ctx.startRendering(); p?.catch?.(no); }).then(r => {
-    const L = Math.round(len * SR), x = r.getChannelData(0), d = new Float32Array(L); d.set(x.subarray(0, L)); for (let i = L; i < x.length; i++) d[i - L] += x[i]; return d;
-  });
+  }
+  return new Promise((ok, no) => { ctx.oncomplete = e => ok(e.renderedBuffer.getChannelData(0)); ctx.startRendering()?.catch?.(no); });
 }
 
 export class LobbyMusic {
