@@ -238,7 +238,7 @@ export class Buddy {
     b.animate(dt, { wheelW, frontW: wheelW, crankW: r.crankW, steer: r.steer * 1.4, chain: this.near });
     this.rider.update(Math.max(dt, 1e-3), { v: r.v, pedalling: this.pedal, walk: r.walk || !!(r.fall && r.fall.t > .5), stand: r.stand, dip: r.dip, tilt: r.wp, fall: r.fall, rush: r.rush, sway: r.sway });
     r.pose(this.rider.footDown);
-    this.label.position.set(r.x, 2.05 * this.rider.s + r.y - (r.fall ? r.fall.f * 1.1 : 0), r.z);
+    this.label.position.set(r.x, 2.05 * this.rider.s + r.y + (r.gy || 0) - (r.fall ? r.fall.f * 1.1 : 0), r.z);
   }
 }
 

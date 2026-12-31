@@ -623,14 +623,14 @@ function step(dt) {
     const a = ride.h + (C.yaw ?? Math.PI) + L.yaw;
     const el = Math.max(-.02, Math.min(1.35, Math.atan2(C.height - C.look, C.dist) + L.pitch));
     const R = Math.hypot(C.dist, C.height - C.look) * L.zoom, hd = R * Math.cos(el);
-    tmp.set(ride.x + Math.cos(a) * hd, Math.max(.3, C.look + R * Math.sin(el)), ride.z - Math.sin(a) * hd);
+    tmp.set(ride.x + Math.cos(a) * hd, Math.max(.3, C.look + R * Math.sin(el)) + (ride.deck || 0), ride.z - Math.sin(a) * hd);
     if (!camInit) { camPos.copy(tmp); camWas.copy(tmp); camInit = true; }
     // mengikuti sasaran yang bergerak dengan rumus tepat: jarak kamera ke pengendara tidak bergantung pada jeda antar gambar.
     // (lerp biasa membuat pengendara tampak tersendat di HP yang jeda gambarnya tidak rata, padahal gedung mulus)
     const k = (C.snap || 4) * (ptrs.size ? 2.5 : 1) * dt, e = Math.exp(-k), w = k > 1e-6 ? (1 - e) / k : 1;
     camPos.sub(camWas).multiplyScalar(e).add(tmp).addScaledVector(camWas.sub(tmp), w); camWas.copy(tmp);
     const ahead = C.yaw ? .1 : .6;
-    camLook.set(ride.x + fx * ahead, C.look + ride.y * .35, ride.z + fz * ahead);
+    camLook.set(ride.x + fx * ahead, C.look + ride.y * .35 + (ride.deck || 0), ride.z + fz * ahead);
     camera.position.copy(camPos); camera.up.set(0, 1, 0); camera.lookAt(camLook);
   }
   // rasa kecepatan: sudut pandang melebar dan kamera sedikit bergetar
@@ -642,7 +642,7 @@ function step(dt) {
   const f = lobby?.cam || window.__freeCam; if (f) { camera.position.set(...f.pos); camera.up.set(0, 1, 0); camera.lookAt(...f.look); if (f.fov) { camera.fov = f.fov; camera.updateProjectionMatrix(); } }
   for (const b of all) { const d = camera.position.distanceTo(b.label.position); b.near = d < 14; b.label.visible = d > 3 && d < (b.id && !b.bot ? 250 : 60);
     b.bike.root.visible = Math.hypot(camera.position.x - b.ride.x, camera.position.z - b.ride.z) > 1.7; } // teman yang menempel di kamera tidak menutupi layar
-  meLabel.visible = !C.fp; meLabel.position.set(ride.x, 2.05 * rider.s + ride.y - (ride.fall ? ride.fall.f * 1.1 : 0), ride.z);
+  meLabel.visible = !C.fp; meLabel.position.set(ride.x, 2.05 * rider.s + ride.y + (ride.gy || 0) - (ride.fall ? ride.fall.f * 1.1 : 0), ride.z);
   camera.updateMatrixWorld();
   world.signals.userData.step(dt, ride.x, ride.z);
   { const bikes = [ride, ...buddies.map(b => b.ride)]; for (const b of buddies) people.brake(b.ride, dt); people.step(dt, ride.x, ride.z, camera.position, camera.getWorldDirection(tmp), bikes, cars.shown); }

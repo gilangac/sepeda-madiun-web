@@ -2,6 +2,7 @@
 // model sepeda kinematik untuk belok, miring sesuai gaya sentrifugal, lompat, wheelie, menuntun sepeda maju/mundur, dan jatuh saat menabrak.
 import { bumpH, TABLE_L } from './bumps.js';
 import { plateAt } from './pelataran.js';
+import { deckAt } from './jembatan.js';
 
 const G = 9.81;
 export const WALK_MAX = 2.2;   // teman yang mengejar sambil menuntun
@@ -120,6 +121,7 @@ export class Ride {
         this.near = b; this.nearS = [sf, s, sr];
       } else if (this.near === b) this.near = null;
     }
+    { const f = deckAt(this.x + cx * wb / 2, this.z + cz * wb / 2), r = deckAt(this.x - cx * wb / 2, this.z - cz * wb / 2); this.deck = (f + r) / 2; this.climb = Math.atan2(f - r, wb); if (f || r) { this.gy += this.deck; if (this.y < .05) this.gp += Math.atan2(f - r, wb); } }      // lantai jembatan yang melengkung
     if (bumps?.plates) {      // lantai pelataran yang lebih tinggi dari jalan
       const f = plateAt(bumps.plates, this.x + cx * wb / 2, this.z + cz * wb / 2), r = f || this.plate ? plateAt(bumps.plates, this.x - cx * wb / 2, this.z - cz * wb / 2) : 0, h = (f + r) / 2;
       if (f || r) { this.gy += h; if (this.y < .05) this.gp += Math.atan2(f - r, wb); }
@@ -194,7 +196,9 @@ export class Ride {
     const roll = this.v > .01 && !this.air ? .0065 * this.mass * G : 0;
     const aero = .5 * 1.2 * .5 * this.v * this.v;
     const brake = inp.brake && !this.air ? 620 : 0;
-    this.v += (F - roll - aero - brake) / this.mass * dt;
+    // tanjakan dan turunan jembatan; 60% dari berat sebenarnya supaya masih enak dikayuh. Sepeda yang berhenti tidak menggelinding sendiri
+    const hill = this.climb && !this.air && (this.v > .05 || inp.pedal) ? .6 * this.mass * G * Math.sin(this.climb) : 0;
+    this.v += (F - roll - aero - brake - hill) / this.mass * dt;
     if (this.v < 0) this.v = 0;
 
     // kemudi: sudut maks mengecil saat cepat

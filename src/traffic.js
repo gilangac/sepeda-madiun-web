@@ -1,4 +1,5 @@
 import { bumpAt } from './bumps.js';
+import { deckAt } from './jembatan.js';
 import { clearance } from './route.js';
 import { Fleet, KINDS, NAMES } from './vehicles.js';
 import { phaseAt } from './signals.js';
@@ -241,10 +242,11 @@ export class Traffic {
   setLevel(k) { this.level = k; if (!k && !this.net) this.list = this.shown = []; }
   // kendaraan yang menelan kamera atau berada di antara kamera dekat dan pemain tidak digambar
   draw(cam, t, me) {
-    const f = this.far * 1.25, d = Math.hypot(cam.x - me.x, cam.z - me.z), pts = cam.y < 2.4 && d < 6 ? [0, .35, .65].map(k => [cam.x + (me.x - cam.x) * k, cam.z + (me.z - cam.z) * k]) : [];
+    const f = this.far * 1.25, d = Math.hypot(cam.x - me.x, cam.z - me.z), pts = cam.y - deckAt(cam.x, cam.z) < 2.4 && d < 6 ? [0, .35, .65].map(k => [cam.x + (me.x - cam.x) * k, cam.z + (me.z - cam.z) * k]) : [];
     for (const o of this.shown) {      // roda depan dan belakang naik-turun di polisi tidur
-      if (Math.abs(o.x - cam.x) > 60 || Math.abs(o.z - cam.z) > 60) { o.y = o.pitch = 0; continue; }
-      const w = o.L * .3, c = Math.cos(o.h) * w, s = -Math.sin(o.h) * w, a = bumpAt(this.world.bumps, o.x + c, o.z + s), b = bumpAt(this.world.bumps, o.x - c, o.z - s); o.y = (a + b) / 2; o.pitch = Math.atan2(a - b, w * 2);
+      const onDeck = deckAt(o.x, o.z) > 0;
+      if (!onDeck && (Math.abs(o.x - cam.x) > 60 || Math.abs(o.z - cam.z) > 60)) { o.y = o.pitch = 0; continue; }
+      const w = o.L * .3, c = Math.cos(o.h) * w, s = -Math.sin(o.h) * w, a = bumpAt(this.world.bumps, o.x + c, o.z + s) + deckAt(o.x + c, o.z + s), b = bumpAt(this.world.bumps, o.x - c, o.z - s) + deckAt(o.x - c, o.z - s); o.y = (a + b) / 2; o.pitch = Math.atan2(a - b, w * 2);
     }
     this.fleet.draw(this.shown.filter(o => Math.abs(o.x - cam.x) < f && Math.abs(o.z - cam.z) < f && !(Math.abs(o.x - cam.x) < 6 && Math.abs(o.z - cam.z) < 6 && pts.some(p => this.gap(o, p[0], p[1]).d < .3))), t);
   }

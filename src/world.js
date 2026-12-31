@@ -8,6 +8,7 @@ import { planSignals, buildSignals } from './signals.js';
 import { wetRoad, weather, lawn } from './surface.js';
 import { prepLandmarks, buildLandmarks } from './landmarks.js';
 import { prepPahlawan, buildPahlawan } from './pahlawan.js';
+import { prepJembatan, buildJembatan, liftLand, walkPlates } from './jembatan.js';
 import { prepBantaran, buildBantaran } from './bantaran.js';
 import { buildTrees, buildGrass, buildDrift, buildBirds } from './nature.js';
 
@@ -42,7 +43,7 @@ function textures() {
 
 /* ---------- dunia ---------- */
 export function buildWorld(map, scene, renderer, opt = {}) {
-  const mark0 = prepLandmarks(map), pahlawan = prepPahlawan(map), bantaran = prepBantaran(map);
+  const mark0 = prepLandmarks(map), pahlawan = prepPahlawan(map), bantaran = prepBantaran(map), jembatan = prepJembatan(map);
   const T = textures();
   const R = map.area.r;
   const group = new THREE.Group();
@@ -86,6 +87,7 @@ export function buildWorld(map, scene, renderer, opt = {}) {
   for (const a of map.areas) if (a.t === 'asphalt') polyFill(asphalt, a.p, .024, 1 / 7);      // halaman beraspal
   const sorted = [...map.roads, ...(map.aprons || [])].sort((a, b) => a.r - b.r);     // aprons: aspal pelebaran simpang, bukan jalur kendaraan
   for (const r of sorted) {
+    if (r.deck) continue;                                              // lantai jembatan digambar di jembatan.js
     const y = .02 + r.r * .004;
     const foot = r.t === 'footway' || r.t === 'path' || r.t === 'pedestrian' || r.s === 'paving';
     const buf = foot ? pave : r.s === 'dirt' ? dirt : asphalt;
@@ -149,7 +151,9 @@ export function buildWorld(map, scene, renderer, opt = {}) {
   let street = null;
   if (pahlawan) { const g = new THREE.Group(); group.add(g); street = buildPahlawan(map, g, pahlawan, { ...opt, roadDist, extra, clear, zebras: sig.zebras }); extra.push(...street); }
   let riverside = null;
-  if (bantaran) { const g = new THREE.Group(); group.add(g); riverside = buildBantaran(map, g, bantaran, { ...opt, roadDist }); extra.push(...riverside); }
+  if (bantaran) { const g = new THREE.Group(); group.add(g); riverside = buildBantaran(map, g, bantaran, { ...opt, roadDist, mats }); extra.push(...riverside); }
+  let bridge = null;
+  if (jembatan) { const g = bridge = new THREE.Group(); group.add(g); extra.push(...buildJembatan(map, g, { ...opt, mats })); map.plates = [...(map.plates || []), ...walkPlates()]; }
   map.trees = map.trees.filter(([x, z]) => clear(x, z, 4)); map.lamps = map.lamps.filter(([x, z]) => clear(x, z, 1.2) && roadDist(x, z) > -.05);   // tiang yang di peta berdiri di aspal ikut dibuang
   for (const q of sig.list) for (const [x, z] of [[q.px, q.pz], ...(q.more || [])]) extra.push({ circle: [x, z, q.fwd ? .2 : .14] });
   kit.traverse(o => { if (o.isMesh && o.material.vertexColors && !o.material.transparent && !o.material.alphaTest) weather(o.material); });
@@ -162,6 +166,7 @@ export function buildWorld(map, scene, renderer, opt = {}) {
   // lampu jalan & lampu lalu lintas
   group.add(buildLamps(map.lamps));
   const bumps = placeBumps(map); bumps.plates = map.plates; group.add(buildBumps(bumps, mats.asphalt));
+  if (bridge) liftLand(map, group, kit, bridge);
   chunkify(group, opt.chunk || 128);
   // hiasan hidup di sekitar pemain
   const park = map.areas.filter(a => a.t === 'grass').sort((a, b) => b.p.length - a.p.length)[0];
@@ -180,7 +185,7 @@ function buildKerbs(map, group, roadDist, zebras, look) {
   const b = new GeoBuf(true), W = { r: .74, g: .73, b: .69 }, K = { r: .035, g: .035, b: .038 }, H = .13, D = .2, Y = { r: .78, g: .5, b: .03 };
   const RB = [[.7, .05, .06], [.85, .6, .05], [.12, .5, .12], [.05, .2, .6], [.75, .2, .45], [.8, .3, .04]].map(([r, g, b]) => ({ r, g, b }));
   for (const r of [...map.roads, ...(map.aprons || [])]) {
-    if (!['trunk', 'primary', 'secondary', 'tertiary', 'apron'].includes(r.t)) continue;
+    if (!['trunk', 'primary', 'secondary', 'tertiary', 'apron'].includes(r.t) || r.deck) continue;
     const p = r.p;
     for (let i = 0; i < p.length - 2; i += 2) {
       const ax = p[i], az = p[i + 1], L = Math.hypot(p[i + 2] - ax, p[i + 3] - az); if (L < .5) continue;
@@ -189,6 +194,7 @@ function buildKerbs(map, group, roadDist, zebras, look) {
         const s = (k + .5) * st, nx = -uz * sg, nz = ux * sg, o = r.w / 2, x = ax + ux * s + nx * o, z = az + uz * s + nz * o;
         if (!inArea(map.area, x, z) || roadDist(x + nx * .3, z + nz * .3) < .22) continue;
         if (zebras.some(q => Math.hypot(q.a[0] - x, q.a[1] - z) < 1.9 || Math.hypot(q.b[0] - x, q.b[1] - z) < 1.9)) continue;
+        if ((map.mouths || []).some(q => pointInPoly(x, z, q))) continue;                                            // mulut masuk taman
         if ((map.plates || []).some(q => Math.hypot(x - q.p[8], z - q.p[9]) < 3.2 || pointInPoly(x + nx * .3, z + nz * .3, q.p))) continue;      // pelataran punya kanstin sendiri
         const h = st / 2, c = look?.rainbow(x, z) ? RB[k % 6] : k % 2 ? r.yk || look?.yellow(x, z) ? Y : W : K, P = (t, d, y) => [x + ux * t + nx * d, y, z + uz * t + nz * d], uv = [[0, 0], [1, 0], [1, 1], [0, 1]];
         b.face([P(-h, 0, 0), P(h, 0, 0), P(h, .03, H), P(-h, .03, H)], [-nx, .15, -nz], uv, c);
