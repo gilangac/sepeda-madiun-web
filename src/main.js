@@ -530,7 +530,7 @@ function drawMinimap() {
 }
 
 /* ---------- loop ---------- */
-const camPos = new THREE.Vector3(), camLook = new THREE.Vector3(), tmp = new THREE.Vector3();
+const camPos = new THREE.Vector3(), camWas = new THREE.Vector3(), camLook = new THREE.Vector3(), tmp = new THREE.Vector3();
 let routeT = 0, helpT = 6, shake = 0;
 let last = performance.now(), hud = 0, camInit = false;
 // resolusi menyesuaikan: turun bila frame lambat, naik lagi bila longgar. Kalau turun tidak membuat lebih cepat
@@ -602,8 +602,11 @@ function step(dt) {
     const el = Math.max(-.02, Math.min(1.35, Math.atan2(C.height - C.look, C.dist) + L.pitch));
     const R = Math.hypot(C.dist, C.height - C.look) * L.zoom, hd = R * Math.cos(el);
     tmp.set(ride.x + Math.cos(a) * hd, Math.max(.3, C.look + R * Math.sin(el)), ride.z - Math.sin(a) * hd);
-    if (!camInit) { camPos.copy(tmp); camInit = true; }
-    camPos.lerp(tmp, Math.min(1, dt * (C.snap || 4) * (ptrs.size ? 2.5 : 1)));
+    if (!camInit) { camPos.copy(tmp); camWas.copy(tmp); camInit = true; }
+    // mengikuti sasaran yang bergerak dengan rumus tepat: jarak kamera ke pengendara tidak bergantung pada jeda antar gambar.
+    // (lerp biasa membuat pengendara tampak tersendat di HP yang jeda gambarnya tidak rata, padahal gedung mulus)
+    const k = (C.snap || 4) * (ptrs.size ? 2.5 : 1) * dt, e = Math.exp(-k), w = k > 1e-6 ? (1 - e) / k : 1;
+    camPos.sub(camWas).multiplyScalar(e).add(tmp).addScaledVector(camWas.sub(tmp), w); camWas.copy(tmp);
     const ahead = C.yaw ? .1 : .6;
     camLook.set(ride.x + fx * ahead, C.look + ride.y * .35, ride.z + fz * ahead);
     camera.position.copy(camPos); camera.up.set(0, 1, 0); camera.lookAt(camLook);
