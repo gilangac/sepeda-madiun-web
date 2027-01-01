@@ -1,3 +1,4 @@
+import { bukaPilihan } from './ringan.js';
 import * as THREE from 'three';
 
 /* Lobi: layar pembuka. Latarnya kota 3D yang digambar SEKALI lalu dibiarkan diam, jadi perangkat tidak bekerja selama di lobi.
@@ -99,7 +100,15 @@ export class Lobby {
       g.riders().forEach((r, i) => { const b = el('button', r === who ? 'on' : '', '<s></s>', () => { if (r !== g.rider()) { g.pick(i); this.fill(); this.dirty = true; } }); b.firstChild.style.background = r.cfg?.mats?.MAT_Frame_Main?.[0] || '#999'; b.append(r.name); b.setAttribute('aria-pressed', r === who); seg.append(b); });
       pan.append(seg); if (!g.room().guest) this.borrow('groupBox'); big('Pakai sepeda ini', () => this.show(null));
     } else {
-      for (const id of ['bCar', 'bEco', 'bSteer', 'bGear', 'bFull']) { const src = $(id); if (src.style.display === 'none') continue; pan.append(el('button', 'opt', src.textContent, () => { src.click(); this.fill(); })); }
+      for (const id of ['bCar', 'bEco', 'grafis', 'bSteer', 'bGear', 'bFull']) {
+        const src = $(id);
+        if (id === 'grafis') {                                              // HP: daftar pilihan, sama dengan yang di menu
+          if ($('rGrafis').hidden) continue;
+          const l = el('label', 'opt', '<span>Grafis</span>'), s = src.cloneNode(true); s.removeAttribute('id'); s.value = src.value;
+          s.onchange = () => { src.value = s.value; src.onchange(); s.blur(); }; l.onclick = bukaPilihan; l.append(s); pan.append(l); continue;
+        }
+        if (src.style.display === 'none') continue; pan.append(el('button', 'opt', src.textContent, () => { src.click(); this.fill(); }));
+      }
       big('Selesai', () => this.show(null));
     }
   }

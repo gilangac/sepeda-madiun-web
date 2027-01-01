@@ -32,6 +32,8 @@ export const TINGKAT = {
 };
 const K = 'madiun_grafis';
 export function pilihan() { try { const v = localStorage.getItem(K); return TINGKAT[v] ? v : null; } catch (_) { return null; } }
+// ketukan di mana saja pada barisnya membuka daftar; browser tanpa showPicker tetap bisa lewat kotak pilihannya
+export function bukaPilihan(e) { if (e.target.tagName !== 'SELECT') try { e.currentTarget.querySelector('select').showPicker(); } catch (_) {} }
 export function simpan(v) { try { localStorage.setItem(K, v); } catch (_) {} }
 // tebakan awal: memori atau inti sedikit, dan iPhone berlayar 2x (XR, 11, SE) mulai dari Ringan
 export function tebak() { return (navigator.deviceMemory || 8) <= 4 || (navigator.hardwareConcurrency || 8) <= 4 || (/iPhone/.test(navigator.userAgent) && devicePixelRatio <= 2) ? 'ringan' : 'sedang'; }

@@ -17,7 +17,7 @@ import { Race } from './race.js';
 import { Lobby } from './lobi.js';
 import { LobbyMusic } from './music.js';
 import { Rider, loadRiderAssets } from './rider.js';
-import { HP as RINGAN, TINGKAT, pilihan, simpan, tebak } from './ringan.js';
+import { HP as RINGAN, TINGKAT, pilihan, simpan, tebak, bukaPilihan } from './ringan.js';
 import { cacheShadows, lightShadows, pace, pacer } from './hemat.js';
 import { Buddy, Trail, Group, nameLabel, MAX_BUDDIES, cloneBikeAssets } from './group.js';
 
@@ -294,9 +294,14 @@ function setEco(on) { pace.eco = on; try { localStorage.setItem('madiun_hemat', 
 function setTingkat(k) {
   tingkat = k; TK = TINGKAT[k]; pace.eco = TK.fps === 30; Q.dprMax = perf.top = TK.dpr; Q.dprMin = TK.min; scene.fog.near = TK.fog[0]; scene.fog.far = TK.fog[1];
   Object.assign(perf, { acc: 0, n: 0, good: 0, warm: 2, tried: null, hold: 0, rose: false });
-  dpr = Math.min(devicePixelRatio || 1, TK.dpr); renderer.setPixelRatio(dpr); resize(); say('bEco', 'Grafis: ' + TK.nama); $('bEco').classList.remove('on'); if (people) people.base = TK.orang;
+  dpr = Math.min(devicePixelRatio || 1, TK.dpr); renderer.setPixelRatio(dpr); resize(); $('grafis').value = k; if (people) people.base = TK.orang;
 }
-$('bEco').onclick = () => { if (MOBILE) { const L = Object.keys(TINGKAT), k = L[(L.indexOf(tingkat) + 1) % 3]; simpan(k); setTingkat(k); toast({ ringan: 'Ringan: paling dingin dan paling irit baterai.', sedang: 'Sedang: lebih tajam, tetap irit.', tinggi: 'Tinggi: paling halus dan tajam, tetapi HP lebih cepat panas.' }[k], 3500); $('bEco').blur(); return; } setEco(!pace.eco); toast(pace.eco ? 'Hemat daya nyala: 30 gambar per detik. Ketajaman tetap, perangkat lebih dingin.' : 'Hemat daya mati: gerakan paling halus.', 3500); $('bEco').blur(); };
+if (MOBILE) {
+  $('bEco').style.display = 'none'; $('rGrafis').hidden = false; for (const k in TINGKAT) $('grafis').add(new Option(TINGKAT[k].nama, k));
+  $('grafis').onchange = () => { const k = $('grafis').value; simpan(k); setTingkat(k); toast({ ringan: 'Ringan: paling dingin dan paling irit baterai.', sedang: 'Sedang: lebih tajam, tetap irit.', tinggi: 'Tinggi: paling halus dan tajam, tetapi HP lebih cepat panas.' }[k], 3500); $('grafis').blur(); };
+  $('rGrafis').onclick = bukaPilihan;
+}
+$('bEco').onclick = () => { setEco(!pace.eco); toast(pace.eco ? 'Hemat daya nyala: 30 gambar per detik. Ketajaman tetap, perangkat lebih dingin.' : 'Hemat daya mati: gerakan paling halus.', 3500); $('bEco').blur(); };
 { let on = false; try { on = localStorage.getItem('madiun_hemat') === '1'; } catch (_) {} setEco(on); }
 // sebelum kamera: gerakkan kendaraan, lalu cek tabrakan dengan sepeda di perangkat ini
 function stepCars(dt) {

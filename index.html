@@ -239,6 +239,8 @@
   #lobi .pan .seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:8px}
   #lobi .pan .seg button,#lobi .pan .opt,#lobi .who5 button,#lobi #roomBox button{text-align:center;padding:11px 12px;border-radius:11px;background:rgba(255,255,255,.1);font-weight:600;font-size:15px}
   #lobi .pan .seg button{padding:11px 4px}#lobi .pan .opt{text-align:left;padding:14px 16px}
+  #lobi .pan label.opt{display:flex;align-items:center;gap:10px;padding-top:6px;padding-bottom:6px}#lobi .pan label.opt span{flex:1}#lobi .pan label.opt select{min-height:36px;border:0;background:rgba(255,255,255,.12);color:#fff;font-weight:600}
+  #bl #grafis{max-width:none;padding-left:6px;padding-right:2px;background:none}#bl #rGrafis{gap:4px}
   #lobi .pan .seg .on,#lobi .who5 .on,#lobi #roomBox button.on{background:#fff;color:var(--h)}
   #lobi .who5{display:grid;grid-template-columns:1fr 1fr;gap:8px}#lobi .who5 button{display:flex;align-items:center;gap:10px}#lobi .who5 s{width:20px;height:20px;border-radius:50%;box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.55),0 0 0 1px rgba(0,0,0,.25)}
   #lobi .big{background:var(--ku);color:var(--h);border-radius:15px;font-size:22px;font-weight:800;padding:17px;text-align:center}
@@ -301,6 +303,7 @@
     <button id="bSound" class="hp2" data-k="M"></button>
     <button id="bCar" class="hp2"></button>
     <button id="bEco" class="hp2"></button>
+    <label class="rw hp2" id="rGrafis" for="grafis" hidden><span>Grafis</span><select id="grafis"></select></label>
     <button id="bGear" class="hp2" style="display:none"></button>
     <button id="bSteer" class="hp2" style="display:none"></button>
     <button id="bFull" data-k="F">Layar penuh</button>
@@ -353,51 +356,51 @@
 
 <script type="importmap">
 { "imports": {
-  "./src/atmos.js": "./src/atmos.js?v=62438c83",
-  "./src/audio.js": "./src/audio.js?v=62438c83",
-  "./src/balaikota.js": "./src/balaikota.js?v=62438c83",
-  "./src/bantaran.js": "./src/bantaran.js?v=62438c83",
-  "./src/barat.js": "./src/barat.js?v=62438c83",
-  "./src/bike.js": "./src/bike.js?v=62438c83",
-  "./src/bumps.js": "./src/bumps.js?v=62438c83",
-  "./src/geo.js": "./src/geo.js?v=62438c83",
-  "./src/gltf.js": "./src/gltf.js?v=62438c83",
-  "./src/group.js": "./src/group.js?v=62438c83",
-  "./src/hemat.js": "./src/hemat.js?v=62438c83",
-  "./src/jembatan.js": "./src/jembatan.js?v=62438c83",
-  "./src/kit.js": "./src/kit.js?v=62438c83",
-  "./src/kitshader.js": "./src/kitshader.js?v=62438c83",
-  "./src/landmarks.js": "./src/landmarks.js?v=62438c83",
-  "./src/lobi.js": "./src/lobi.js?v=62438c83",
-  "./src/main.js": "./src/main.js?v=62438c83",
-  "./src/music.js": "./src/music.js?v=62438c83",
-  "./src/nature.js": "./src/nature.js?v=62438c83",
-  "./src/net.js": "./src/net.js?v=62438c83",
-  "./src/pahlawan.js": "./src/pahlawan.js?v=62438c83",
-  "./src/pasang.js": "./src/pasang.js?v=62438c83",
-  "./src/peerjs.min.js": "./src/peerjs.min.js?v=62438c83",
-  "./src/pelataran.js": "./src/pelataran.js?v=62438c83",
-  "./src/people.js": "./src/people.js?v=62438c83",
-  "./src/physics.js": "./src/physics.js?v=62438c83",
-  "./src/post.js": "./src/post.js?v=62438c83",
-  "./src/race.js": "./src/race.js?v=62438c83",
-  "./src/relay.js": "./src/relay.js?v=62438c83",
-  "./src/rider.js": "./src/rider.js?v=62438c83",
-  "./src/ringan.js": "./src/ringan.js?v=62438c83",
-  "./src/room.js": "./src/room.js?v=62438c83",
-  "./src/route.js": "./src/route.js?v=62438c83",
-  "./src/signals.js": "./src/signals.js?v=62438c83",
-  "./src/style.js": "./src/style.js?v=62438c83",
-  "./src/sudirman.js": "./src/sudirman.js?v=62438c83",
-  "./src/surface.js": "./src/surface.js?v=62438c83",
-  "./src/traffic.js": "./src/traffic.js?v=62438c83",
-  "./src/vehicles.js": "./src/vehicles.js?v=62438c83",
-  "./src/world.js": "./src/world.js?v=62438c83",
+  "./src/atmos.js": "./src/atmos.js?v=9ae372ec",
+  "./src/audio.js": "./src/audio.js?v=9ae372ec",
+  "./src/balaikota.js": "./src/balaikota.js?v=9ae372ec",
+  "./src/bantaran.js": "./src/bantaran.js?v=9ae372ec",
+  "./src/barat.js": "./src/barat.js?v=9ae372ec",
+  "./src/bike.js": "./src/bike.js?v=9ae372ec",
+  "./src/bumps.js": "./src/bumps.js?v=9ae372ec",
+  "./src/geo.js": "./src/geo.js?v=9ae372ec",
+  "./src/gltf.js": "./src/gltf.js?v=9ae372ec",
+  "./src/group.js": "./src/group.js?v=9ae372ec",
+  "./src/hemat.js": "./src/hemat.js?v=9ae372ec",
+  "./src/jembatan.js": "./src/jembatan.js?v=9ae372ec",
+  "./src/kit.js": "./src/kit.js?v=9ae372ec",
+  "./src/kitshader.js": "./src/kitshader.js?v=9ae372ec",
+  "./src/landmarks.js": "./src/landmarks.js?v=9ae372ec",
+  "./src/lobi.js": "./src/lobi.js?v=9ae372ec",
+  "./src/main.js": "./src/main.js?v=9ae372ec",
+  "./src/music.js": "./src/music.js?v=9ae372ec",
+  "./src/nature.js": "./src/nature.js?v=9ae372ec",
+  "./src/net.js": "./src/net.js?v=9ae372ec",
+  "./src/pahlawan.js": "./src/pahlawan.js?v=9ae372ec",
+  "./src/pasang.js": "./src/pasang.js?v=9ae372ec",
+  "./src/peerjs.min.js": "./src/peerjs.min.js?v=9ae372ec",
+  "./src/pelataran.js": "./src/pelataran.js?v=9ae372ec",
+  "./src/people.js": "./src/people.js?v=9ae372ec",
+  "./src/physics.js": "./src/physics.js?v=9ae372ec",
+  "./src/post.js": "./src/post.js?v=9ae372ec",
+  "./src/race.js": "./src/race.js?v=9ae372ec",
+  "./src/relay.js": "./src/relay.js?v=9ae372ec",
+  "./src/rider.js": "./src/rider.js?v=9ae372ec",
+  "./src/ringan.js": "./src/ringan.js?v=9ae372ec",
+  "./src/room.js": "./src/room.js?v=9ae372ec",
+  "./src/route.js": "./src/route.js?v=9ae372ec",
+  "./src/signals.js": "./src/signals.js?v=9ae372ec",
+  "./src/style.js": "./src/style.js?v=9ae372ec",
+  "./src/sudirman.js": "./src/sudirman.js?v=9ae372ec",
+  "./src/surface.js": "./src/surface.js?v=9ae372ec",
+  "./src/traffic.js": "./src/traffic.js?v=9ae372ec",
+  "./src/vehicles.js": "./src/vehicles.js?v=9ae372ec",
+  "./src/world.js": "./src/world.js?v=9ae372ec",
   "three": "./lib/three/three.module.min.js",
   "three/addons/": "./lib/three/addons/"
 } }
 </script>
-<script type="module" src="src/main.js?v=62438c83"></script>
+<script type="module" src="src/main.js?v=9ae372ec"></script>
 <script>
 // browser lama (misalnya iOS di bawah 16.4) melewati modulnya tanpa kabar: beri tahu pemain, jangan dibiarkan di "Memuat…"
 addEventListener('load', function () {
