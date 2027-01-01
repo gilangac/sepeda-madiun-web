@@ -139,13 +139,15 @@ function shown(o, root) { for (let n = o; n && n !== root; n = n.parent) if (!n.
 // true bila giliran layar ini dilewati. Layar 120 Hz digambar 60 kali, 144 Hz 72 kali, 90 Hz dan 60 Hz tetap penuh.
 // Hemat daya (pilihan pemain) atau jendela sedang tidak dipakai: sekitar 30 kali; tiap gambarnya tetap sama.
 export const pace = { eco: false, slow: 1 };                         // slow: berapa kali lebih jarang daripada biasanya, dipakai pengatur resolusi
+// Yang dihitung waktunya, bukan giliran layarnya: HP yang butuh 25 ms per gambar sudah kehilangan satu giliran, dan kalau giliran
+// berikutnya ikut dilompati hasilnya 20 gambar per detik yang tersendat, bukan 30.
 export function pacer() {
-  let last = 0, skip = 0, hz = 60; const gaps = [];
+  let last = 0, drawn = 0, hz = 60; const gaps = [];
   return t => {
     const g = t - last; last = t;
-    if (g > 0 && g < 100 && gaps.push(g) >= 40) { gaps.sort((a, b) => a - b); hz = 1000 / gaps[12]; gaps.length = 0; }
+    if (g > 0 && g < 100 && gaps.push(g) >= 40) { gaps.sort((a, b) => a - b); hz = Math.max(60, 1000 / gaps[12]); gaps.length = 0; }   // layar di bawah 60 Hz = gambar yang lambat, bukan layarnya
     const full = Math.max(1, Math.floor(hz / 58)), n = pace.eco || !document.hasFocus() ? Math.max(full, Math.round(hz / 30)) : full; pace.slow = n / full;
-    if (++skip < n) return true;
-    skip = 0; return false;
+    if (t - drawn < (n - .5) * 1000 / hz) return true;
+    drawn = t; return false;
   };
 }

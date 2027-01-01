@@ -40,8 +40,11 @@ export async function loadRiderAssets(glbUrl, manifestUrl) {
   return { gltf, manifest, tex: { skin, brow, hairA, hairB }, lite };
 }
 
-function ik2(A, C, l1, l2, pole, outB) {
-  const d0 = C.clone().sub(A), d = Math.max(Math.abs(l1 - l2) + 1e-3, Math.min(l1 + l2 - 1e-3, d0.length()));
+// soft: mendekati lurus, jangkauannya dipendekkan berangsur (paling banyak sekitar 1 cm) supaya lutut tidak tersentak
+function ik2(A, C, l1, l2, pole, outB, soft = 0) {
+  const d0 = C.clone().sub(A), L = l1 + l2, h = soft * L; let d = d0.length();
+  if (h && d > L - h) d = L - h * Math.exp((L - h - d) / h);
+  d = Math.max(Math.abs(l1 - l2) + 1e-3, Math.min(L - 1e-3, d));
   const dir = d0.normalize();
   const a = (l1 * l1 + d * d - l2 * l2) / (2 * l1 * d);
   const n = pole.clone().addScaledVector(dir, -pole.dot(dir)).normalize();
@@ -185,7 +188,7 @@ export class Rider {
     hip.add(V(.10 * stand, (.10 * stand - .05 * dip) * s, 0));
     if (rush > 0) {
       const lv = Math.cos(b.crankA - b.crankLevel);        // ±1 = pedal rata, 0 = satu kaki lurus di bawah
-      hip.add(V(.17 * rush, (.075 + .03 * lv * lv) * rush * s, 0)); hip.z *= 1 - .8 * rush; hip.z -= sway * .12;
+      hip.add(V(.17 * rush, (.045 + .03 * lv * lv) * rush * s, 0)); hip.z *= 1 - .8 * rush; hip.z -= sway * .12;
     }
     if (tilt > 0) hip.x -= .05 * Math.min(1, tilt / .6);
     const g2 = this.gait * Math.PI * 2;
@@ -204,7 +207,9 @@ export class Rider {
     const pelvisTilt = (.50 - .42 * w) * (1 - f) + 1.5 * f;
     const turn = (a, x, y, o) => V(o.x + (x * Math.cos(a) + y * Math.sin(a)) * s, o.y + (y * Math.cos(a) - x * Math.sin(a)) * s, o.z);   // titik (depan, atas) pada badan yang condong sebesar a
     const waist = turn(pelvisTilt, 0, D.pelvis_to_waist, hip);
-    const far = m => { const q = turn(m, ...D.shoulder, waist); return Math.max(Math.hypot(wL.x - q.x, wL.y - q.y, wL.z + shz - q.z), Math.hypot(wR.x - q.x, wR.y - q.y, wR.z - shz - q.z)); };
+    // tangan terjauh yang menentukan, dengan peralihan halus: tanpa itu badan memantul tajam tiap sepeda digoyang dari satu sisi ke sisi lain
+    const soft = .006 + .07 * rush;
+    const far = m => { const q = turn(m, ...D.shoulder, waist); const l = Math.hypot(wL.x - q.x, wL.y - q.y, wL.z + shz - q.z), r = Math.hypot(wR.x - q.x, wR.y - q.y, wR.z - shz - q.z); return (l + r + Math.hypot(l - r, soft)) / 2; };
     let lo = .05, hi = 1.45;
     for (let k = 0; k < 20; k++) { const m = (lo + hi) / 2; if (far(m) > reach) lo = m; else hi = m; }
     const phi = ((lo + hi) / 2 * (1 - w) + .10 * w) * (1 - f) + 1.53 * f;
@@ -271,7 +276,7 @@ export class Rider {
       const fx = V(Math.cos(pitch), Math.sin(pitch), 0), fy = V(-Math.sin(pitch), Math.cos(pitch), 0);
       const ankle = ball.clone().addScaledVector(fx, -D.ball_x * s).addScaledVector(fy, D.ankle_h * s);
       const kn = V();
-      const an = ik2(hp, ankle, D.thigh * s, D.shin * s, V(1, .15, sg * .12).lerp(V(.1, -.05, sg), f), kn);
+      const an = ik2(hp, ankle, D.thigh * s, D.shin * s, V(1, .15, sg * .12).lerp(V(.1, -.05, sg), f), kn, .035 * rush);
       const knF = f > 0 ? V(1, 0, 0).lerp(V(.1, -1, 0), f) : fwd;        // tengkurap: lutut menghadap aspal
       place(P['Rider_Thigh_' + side], hp, kn, knF);
       place(P['Rider_Shin_' + side], kn, an, knF);

@@ -24,11 +24,11 @@ if (HP) {
 }
 
 /* ---------- tingkat grafis ---------- */
-// dpr: ketajaman tertinggi dan terendah; fog: kabut mulai dan habis (meter); detail: pengali jarak benda kecil; slow: bayangan tiap 2 gambar; orang: pejalan kaki di sekitar
+// dpr: ketajaman tertinggi dan terendah; fog: kabut mulai dan habis (meter); detail: pengali jarak benda kecil; orang: pejalan kaki di sekitar
 export const TINGKAT = {
-  ringan: { nama: 'Ringan', fps: 30, dpr: 1.25, min: 1, fog: [70, 185], detail: .65, slow: true, orang: 9 },
-  sedang: { nama: 'Sedang', fps: 30, dpr: 1.6, min: 1.25, fog: [110, 250], detail: 1, slow: false, orang: 14 },
-  tinggi: { nama: 'Tinggi', fps: 60, dpr: 2, min: 1.25, fog: [180, 340], detail: 1.5, slow: false, orang: 14 },
+  ringan: { nama: 'Ringan', fps: 30, dpr: 1.25, min: 1, fog: [70, 185], detail: .65, orang: 9 },
+  sedang: { nama: 'Sedang', fps: 30, dpr: 1.6, min: 1.25, fog: [110, 250], detail: 1, orang: 14 },
+  tinggi: { nama: 'Tinggi', fps: 60, dpr: 2, min: 1.25, fog: [180, 340], detail: 1.5, orang: 14 },
 };
 const K = 'madiun_grafis';
 export function pilihan() { try { const v = localStorage.getItem(K); return TINGKAT[v] ? v : null; } catch (_) { return null; } }

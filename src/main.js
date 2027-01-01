@@ -293,7 +293,7 @@ function setEco(on) { pace.eco = on; try { localStorage.setItem('madiun_hemat', 
 // HP: tiga tingkat grafis menggantikan hemat daya
 function setTingkat(k) {
   tingkat = k; TK = TINGKAT[k]; pace.eco = TK.fps === 30; Q.dprMax = perf.top = TK.dpr; Q.dprMin = TK.min; scene.fog.near = TK.fog[0]; scene.fog.far = TK.fog[1];
-  Object.assign(perf, { acc: 0, n: 0, good: 0, warm: 2, tried: null, hold: 0, rose: false, thin: TK.slow }); renderer.shadowMap.autoUpdate = !TK.slow;
+  Object.assign(perf, { acc: 0, n: 0, good: 0, warm: 2, tried: null, hold: 0, rose: false });
   dpr = Math.min(devicePixelRatio || 1, TK.dpr); renderer.setPixelRatio(dpr); resize(); say('bEco', 'Grafis: ' + TK.nama); $('bEco').classList.remove('on'); if (people) people.base = TK.orang;
 }
 $('bEco').onclick = () => { if (MOBILE) { const L = Object.keys(TINGKAT), k = L[(L.indexOf(tingkat) + 1) % 3]; simpan(k); setTingkat(k); toast({ ringan: 'Ringan: paling dingin dan paling irit baterai.', sedang: 'Sedang: lebih tajam, tetap irit.', tinggi: 'Tinggi: paling halus dan tajam, tetapi HP lebih cepat panas.' }[k], 3500); $('bEco').blur(); return; } setEco(!pace.eco); toast(pace.eco ? 'Hemat daya nyala: 30 gambar per detik. Ketajaman tetap, perangkat lebih dingin.' : 'Hemat daya mati: gerakan paling halus.', 3500); $('bEco').blur(); };
@@ -582,7 +582,7 @@ let routeT = 0, helpT = 6, shake = 0;
 let last = performance.now(), hud = 0, camInit = false;
 // resolusi menyesuaikan: turun bila frame lambat, naik lagi bila longgar. Kalau turun tidak membuat lebih cepat
 // (mis. HP dibatasi 30 fps oleh mode hemat daya), resolusi dikembalikan supaya gambar tidak buram percuma.
-const perf = { acc: 0, n: 0, good: 0, warm: 2, tried: null, hold: 0, top: Q.dprMax, thin: false };
+const perf = { acc: 0, n: 0, good: 0, warm: 2, tried: null, hold: 0, top: Q.dprMax };
 function adapt(ms) {
   if (ms > 400) { perf.acc = perf.n = 0; return; }              // baru kembali dari tab lain
   perf.acc += ms; perf.n++;
@@ -597,7 +597,6 @@ function adapt(ms) {
   else if (avg > 21 && !perf.hold) {
     perf.good = 0;
     if (dpr > Q.dprMin) { perf.tried = { dpr, avg }; if (perf.rose) { perf.top = Math.max(Q.dprMin, dpr - .125); perf.rose = false; } nd = Math.max(Q.dprMin, dpr - (avg > 30 ? .25 : .125)); }
-    else if (MOBILE && avg > 26 && !perf.thin) { perf.thin = true; renderer.shadowMap.autoUpdate = false; }   // HP lemah: bayangan diperbarui tiap 2 frame
   } else if (avg < 17.5 && dpr < max) { if (++perf.good >= 3) { nd = Math.min(max, dpr + .125); perf.good = 0; perf.rose = true; } }
   else perf.good = 0;
   if (post && avg > 26 && dpr <= Q.dprMin && post.level > 0) post.level = 0; // laptop lemah: matikan AO dan pantulan
@@ -610,7 +609,6 @@ function loop(t) {
   const ms = t - last, dt = Math.min(.05, ms / 1000); last = t;
   if (lobby.on) { lobby.tick(dt); return; }
   if (!document.hidden && ms < 200) adapt(ms / pace.slow);          // sebelum menggambar: ganti resolusi menghapus kanvas
-  if (perf.thin && (perf.odd = !perf.odd)) renderer.shadowMap.needsUpdate = true;
   step(dt);
   if (post) post.render(uTime.value); else renderer.render(scene, camera);
 }
