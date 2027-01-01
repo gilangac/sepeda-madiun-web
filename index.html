@@ -169,7 +169,11 @@
     #touch .foot{display:none!important}
     body.walk #touch [data-t=wheelie],body.walk #touch [data-t=hop]{display:none}
     body.walk #touch .foot{display:grid!important;right:calc(var(--r) + 12px);bottom:calc(var(--b) + 88px);width:50px;height:50px}
-    body.manual #gearRow{display:flex;pointer-events:auto;margin-top:4px}body.manual #gear{display:block;font-size:11px;color:var(--fg)}#gearRow button{width:42px;height:36px;background:rgba(14,17,22,.26)}
+    /* gigi manual: − dan + di sebelah bel, angka gigi di bawah kecepatan */
+    body.manual:not(.walk) #gear{display:block!important;font-size:11px;color:var(--fg)}
+    #touch [data-t=gdown],#touch [data-t=gup]{left:calc(var(--l) + 62px);bottom:calc(var(--b) + 70px);width:50px;height:50px}#touch [data-t=gup]{left:calc(var(--l) + 120px)}
+    body.analog #touch .gigi{bottom:calc(var(--b) + 78px)}
+    body:not(.manual) #touch .gigi,body.walk #touch .gigi{display:none}
     body.menu #touch{opacity:.25}body.menu #combo{opacity:0}body.menu #tr{visibility:hidden}
     #bl .mt{height:60px}#bl button,#bl .rw{min-height:44px;font-size:14px}#bl .mn>.hp2{grid-column:auto}#groupBox label{min-height:36px}
     #attr{left:50%;right:auto;bottom:4px;transform:translateX(-50%);font-size:9px;opacity:.7;white-space:nowrap}
@@ -195,6 +199,7 @@
     #touch [data-t=wheelie]{right:calc(var(--r) + 94px);bottom:calc(var(--b) + 86px);width:66px;height:66px}
     #touch [data-t=hop],body.walk #touch .foot{right:calc(var(--r) + 12px);bottom:calc(var(--b) + 106px);width:66px;height:66px}
     #touch [data-t=bell],body.analog #touch [data-t=bell]{bottom:calc(var(--b) + 84px);width:62px;height:62px}
+    #touch [data-t=gdown],#touch [data-t=gup],body.analog #touch .gigi{bottom:calc(var(--b) + 84px);width:62px;height:62px}#touch [data-t=gdown]{left:calc(var(--l) + 76px)}#touch [data-t=gup]{left:calc(var(--l) + 148px)}
     #stick{width:190px;height:74px;border-radius:37px}#knob{width:64px;height:64px;margin:-32px}
   }
   @media (pointer:coarse) and (orientation:landscape) and (max-height:480px){#raceBox.open{display:grid;grid-template-columns:auto 1fr;align-items:center;width:min(480px,calc(100vw - 28px));padding:12px 14px}#raceBox>:not(.lb,.seg){grid-column:1/-1}#bl{--mw:430px}#bl .mt{height:54px}}
@@ -345,6 +350,8 @@
   <button data-t="left" aria-label="Belok kiri"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
   <button data-t="right" aria-label="Belok kanan"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
   <button data-t="bell" aria-label="Bel"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16v-5a6 6 0 0 1 12 0v5l1.5 2h-15zM10.5 21h3"/></svg></button>
+  <button data-t="gdown" class="gigi" aria-label="Turun gigi"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12"/></svg>Gigi</button>
+  <button data-t="gup" class="gigi" aria-label="Naik gigi"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12M12 6v12"/></svg>Gigi</button>
   <button data-t="brake" aria-label="Rem, tahan saat berhenti untuk mundur"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="1.5"/></svg>Rem</button>
   <button data-t="hop" aria-label="Lompat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V5M7.5 9.5L12 5l4.5 4.5M6 20h12"/></svg>Lompat</button>
   <button data-t="wheelie" aria-label="Tahan untuk wheelie"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="7" cy="17" r="3.5"/><circle cx="17" cy="8" r="3.5"/><path d="M9.5 14.5l5-4.2"/></svg>Wheelie</button>
@@ -356,51 +363,51 @@
 
 <script type="importmap">
 { "imports": {
-  "./src/atmos.js": "./src/atmos.js?v=9ae372ec",
-  "./src/audio.js": "./src/audio.js?v=9ae372ec",
-  "./src/balaikota.js": "./src/balaikota.js?v=9ae372ec",
-  "./src/bantaran.js": "./src/bantaran.js?v=9ae372ec",
-  "./src/barat.js": "./src/barat.js?v=9ae372ec",
-  "./src/bike.js": "./src/bike.js?v=9ae372ec",
-  "./src/bumps.js": "./src/bumps.js?v=9ae372ec",
-  "./src/geo.js": "./src/geo.js?v=9ae372ec",
-  "./src/gltf.js": "./src/gltf.js?v=9ae372ec",
-  "./src/group.js": "./src/group.js?v=9ae372ec",
-  "./src/hemat.js": "./src/hemat.js?v=9ae372ec",
-  "./src/jembatan.js": "./src/jembatan.js?v=9ae372ec",
-  "./src/kit.js": "./src/kit.js?v=9ae372ec",
-  "./src/kitshader.js": "./src/kitshader.js?v=9ae372ec",
-  "./src/landmarks.js": "./src/landmarks.js?v=9ae372ec",
-  "./src/lobi.js": "./src/lobi.js?v=9ae372ec",
-  "./src/main.js": "./src/main.js?v=9ae372ec",
-  "./src/music.js": "./src/music.js?v=9ae372ec",
-  "./src/nature.js": "./src/nature.js?v=9ae372ec",
-  "./src/net.js": "./src/net.js?v=9ae372ec",
-  "./src/pahlawan.js": "./src/pahlawan.js?v=9ae372ec",
-  "./src/pasang.js": "./src/pasang.js?v=9ae372ec",
-  "./src/peerjs.min.js": "./src/peerjs.min.js?v=9ae372ec",
-  "./src/pelataran.js": "./src/pelataran.js?v=9ae372ec",
-  "./src/people.js": "./src/people.js?v=9ae372ec",
-  "./src/physics.js": "./src/physics.js?v=9ae372ec",
-  "./src/post.js": "./src/post.js?v=9ae372ec",
-  "./src/race.js": "./src/race.js?v=9ae372ec",
-  "./src/relay.js": "./src/relay.js?v=9ae372ec",
-  "./src/rider.js": "./src/rider.js?v=9ae372ec",
-  "./src/ringan.js": "./src/ringan.js?v=9ae372ec",
-  "./src/room.js": "./src/room.js?v=9ae372ec",
-  "./src/route.js": "./src/route.js?v=9ae372ec",
-  "./src/signals.js": "./src/signals.js?v=9ae372ec",
-  "./src/style.js": "./src/style.js?v=9ae372ec",
-  "./src/sudirman.js": "./src/sudirman.js?v=9ae372ec",
-  "./src/surface.js": "./src/surface.js?v=9ae372ec",
-  "./src/traffic.js": "./src/traffic.js?v=9ae372ec",
-  "./src/vehicles.js": "./src/vehicles.js?v=9ae372ec",
-  "./src/world.js": "./src/world.js?v=9ae372ec",
+  "./src/atmos.js": "./src/atmos.js?v=f56d1d4d",
+  "./src/audio.js": "./src/audio.js?v=f56d1d4d",
+  "./src/balaikota.js": "./src/balaikota.js?v=f56d1d4d",
+  "./src/bantaran.js": "./src/bantaran.js?v=f56d1d4d",
+  "./src/barat.js": "./src/barat.js?v=f56d1d4d",
+  "./src/bike.js": "./src/bike.js?v=f56d1d4d",
+  "./src/bumps.js": "./src/bumps.js?v=f56d1d4d",
+  "./src/geo.js": "./src/geo.js?v=f56d1d4d",
+  "./src/gltf.js": "./src/gltf.js?v=f56d1d4d",
+  "./src/group.js": "./src/group.js?v=f56d1d4d",
+  "./src/hemat.js": "./src/hemat.js?v=f56d1d4d",
+  "./src/jembatan.js": "./src/jembatan.js?v=f56d1d4d",
+  "./src/kit.js": "./src/kit.js?v=f56d1d4d",
+  "./src/kitshader.js": "./src/kitshader.js?v=f56d1d4d",
+  "./src/landmarks.js": "./src/landmarks.js?v=f56d1d4d",
+  "./src/lobi.js": "./src/lobi.js?v=f56d1d4d",
+  "./src/main.js": "./src/main.js?v=f56d1d4d",
+  "./src/music.js": "./src/music.js?v=f56d1d4d",
+  "./src/nature.js": "./src/nature.js?v=f56d1d4d",
+  "./src/net.js": "./src/net.js?v=f56d1d4d",
+  "./src/pahlawan.js": "./src/pahlawan.js?v=f56d1d4d",
+  "./src/pasang.js": "./src/pasang.js?v=f56d1d4d",
+  "./src/peerjs.min.js": "./src/peerjs.min.js?v=f56d1d4d",
+  "./src/pelataran.js": "./src/pelataran.js?v=f56d1d4d",
+  "./src/people.js": "./src/people.js?v=f56d1d4d",
+  "./src/physics.js": "./src/physics.js?v=f56d1d4d",
+  "./src/post.js": "./src/post.js?v=f56d1d4d",
+  "./src/race.js": "./src/race.js?v=f56d1d4d",
+  "./src/relay.js": "./src/relay.js?v=f56d1d4d",
+  "./src/rider.js": "./src/rider.js?v=f56d1d4d",
+  "./src/ringan.js": "./src/ringan.js?v=f56d1d4d",
+  "./src/room.js": "./src/room.js?v=f56d1d4d",
+  "./src/route.js": "./src/route.js?v=f56d1d4d",
+  "./src/signals.js": "./src/signals.js?v=f56d1d4d",
+  "./src/style.js": "./src/style.js?v=f56d1d4d",
+  "./src/sudirman.js": "./src/sudirman.js?v=f56d1d4d",
+  "./src/surface.js": "./src/surface.js?v=f56d1d4d",
+  "./src/traffic.js": "./src/traffic.js?v=f56d1d4d",
+  "./src/vehicles.js": "./src/vehicles.js?v=f56d1d4d",
+  "./src/world.js": "./src/world.js?v=f56d1d4d",
   "three": "./lib/three/three.module.min.js",
   "three/addons/": "./lib/three/addons/"
 } }
 </script>
-<script type="module" src="src/main.js?v=9ae372ec"></script>
+<script type="module" src="src/main.js?v=f56d1d4d"></script>
 <script>
 // browser lama (misalnya iOS di bawah 16.4) melewati modulnya tanpa kabar: beri tahu pemain, jangan dibiarkan di "Memuat…"
 addEventListener('load', function () {

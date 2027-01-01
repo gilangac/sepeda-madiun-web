@@ -105,7 +105,7 @@ function input() {
   };
 }
 document.querySelectorAll('[data-t]').forEach(b => {
-  const on = e => { e.preventDefault(); b.setPointerCapture?.(e.pointerId); touch[b.dataset.t] = true; if (b.dataset.t === 'pedal' && ride) ride.tap(); if (b.dataset.t === 'hop') hop(); if (b.dataset.t === 'walk') group.walk ? toggleAllWalk() : toggleWalk(); if (b.dataset.t === 'bell') ringBell(); b.classList.add('on'); audio.init(); };
+  const on = e => { e.preventDefault(); b.setPointerCapture?.(e.pointerId); touch[b.dataset.t] = true; if (b.dataset.t === 'pedal' && ride) ride.tap(); if (b.dataset.t === 'hop') hop(); if (b.dataset.t === 'walk') group.walk ? toggleAllWalk() : toggleWalk(); if (b.dataset.t === 'bell') ringBell(); if (b.dataset.t === 'gup') shift(1); if (b.dataset.t === 'gdown') shift(-1); b.classList.add('on'); audio.init(); };
   const off = () => { touch[b.dataset.t] = false; b.classList.remove('on'); };
   b.addEventListener('pointerdown', on); b.addEventListener('pointerup', off); b.addEventListener('pointerleave', off); b.addEventListener('pointercancel', off);
 });
