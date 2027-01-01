@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { jarak } from './ringan.js';
 import { TAU, canvasTex, rng, noise, GeoBuf, ribbon, disc, polyFill, chunkify, inArea, clampArea, pointInPoly } from './geo.js';
 import { buildKit } from './kit.js';
 import { placeBumps, buildBumps } from './bumps.js';
@@ -167,14 +168,15 @@ export function buildWorld(map, scene, renderer, opt = {}) {
   group.add(buildLamps(map.lamps));
   const bumps = placeBumps(map); bumps.plates = map.plates; group.add(buildBumps(bumps, mats.asphalt));
   if (bridge) liftLand(map, group, kit, bridge);
-  chunkify(group, opt.chunk || 128);
+  chunkify(group, opt.chunk || 128, opt.lite ? 6000 : 25000);
   // hiasan hidup di sekitar pemain
   const park = map.areas.filter(a => a.t === 'grass').sort((a, b) => b.p.length - a.p.length)[0];
   const drift = buildDrift(opt.lite ? 40 : 110), grassFx = opt.lite ? null : buildGrass(map);
   const signals = buildSignals(sig); group.add(signals);
   group.add(drift); if (grassFx) group.add(grassFx);
-  group.add(buildBirds(park ? -20 : 0, 0, opt.lite ? 14 : 26));
-  const update = (x, z, cam) => { street?.update(cam.x, cam.z); riverside?.update(cam.x, cam.z); drift.userData.update(cam); if (grassFx) grassFx.userData.update(cam.x + (x - cam.x) * 1.5, cam.z + (z - cam.z) * 1.5); };
+  const birds = buildBirds(park ? -20 : 0, 0, opt.lite ? 14 : 26); group.add(birds);
+  const batas = opt.lite ? jarak(group, [drift, birds, signals]) : null;
+  const update = (x, z, cam, tingkat) => { if (batas && tingkat) batas(cam.x, cam.z, tingkat); street?.update(cam.x, cam.z); riverside?.update(cam.x, cam.z); drift.userData.update(cam); if (grassFx) grassFx.userData.update(cam.x + (x - cam.x) * 1.5, cam.z + (z - cam.z) * 1.5); };
 
   const colliders = Object.assign(buildColliders(map, extra), { bumps });
   return { group, update, street: street?.plan, riverside, bumps, signals, sig, route: buildRoute(map, colliders), roadDist, buildRoadDist, colliders, roadIndex: buildRoadIndex(map) };

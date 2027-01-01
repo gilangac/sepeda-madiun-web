@@ -93,7 +93,15 @@ function species(lite) {
     }
   }
   const palm = { leaf: C.build(), wood: mergeGeometries([limb(0, -.1, 0, .12, 2.4, 0, .2, .15), limb(.12, 2.4, 0, .22, 4.6, 0, .15, .13), limb(.22, 4.6, 0, .35, 6.7, 0, .13, .12)]) };
+  if (lite) for (const t of [shade, rain]) t.far = tipis(t.leaf);
   return [shade, rain, palm];
+}
+
+// daun untuk pohon jauh: sepertiga helai, tiap helai dibesarkan supaya tajuknya tetap rimbun
+function tipis(g) {
+  const p = g.attributes.position, ix = g.index.array, n = Math.floor(ix.length / 6), I = [], P = p.array.slice();
+  for (let q = 0; q < n; q += 3) { const f = [...ix.slice(q * 6, q * 6 + 6)], v = [...new Set(f)], c = [0, 1, 2].map(k => v.reduce((s, i) => s + p.array[i * 3 + k], 0) / v.length); for (const i of v) for (let k = 0; k < 3; k++) P[i * 3 + k] = c[k] + (p.array[i * 3 + k] - c[k]) * 1.55; I.push(...f); }
+  const o = g.clone(); o.setAttribute('position', new THREE.BufferAttribute(P, 3)); o.setIndex(I); return o;
 }
 
 export function buildTrees(list, lite) {
@@ -131,7 +139,7 @@ export function buildTrees(list, lite) {
       S.set(sc, sc * (.92 + hash(i, 7) * .2), sc); m.compose(p.set(x, 0, z), q, S); a.setMatrixAt(j, m); b.setMatrixAt(j, m);
       c.setRGB(.85 + hash(i, 8) * .4, .9 + hash(i, 9) * .22, .75 + hash(i, 10) * .3); a.setColorAt(j, c);
     });
-    a.castShadow = b.castShadow = true; a.receiveShadow = b.receiveShadow = true; g.add(a, b);
+    a.castShadow = b.castShadow = true; a.receiveShadow = b.receiveShadow = true; if (kinds[k].far) a.userData.jauh = kinds[k].far; g.add(a, b);
   });
   return g;
 }

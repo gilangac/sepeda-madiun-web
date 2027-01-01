@@ -21,10 +21,10 @@ export const BEHIND = [[.4, 1.15], [4.1, .1], [4.4, 1.25], [6.6, .1], [6.9, 1.25
 export const AHEAD = [[-3.6, .15], [-4.1, 1.3], [-6.6, .1], [-7.1, 1.3], [-9.6, .2], [-10.1, 1.3]];
 export const MAX_BUDDIES = BEHIND.length;
 
-export function cloneBikeAssets(pristine, manifest) {
+export function cloneBikeAssets(pristine, manifest, simple = true) {
   const scene = pristine.clone(true);
   scene.traverse(n => { if (n.isMesh) n.material = Array.isArray(n.material) ? n.material.map(m => m.clone()) : n.material.clone(); });
-  return { gltf: { scene }, manifest, simple: true };
+  return { gltf: { scene }, manifest, simple };
 }
 
 export class Trail {

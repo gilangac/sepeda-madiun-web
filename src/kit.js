@@ -618,7 +618,8 @@ export function buildKit(map, group, roadDist) {
 
   /* ---------- mesh ---------- */
   const mat = (o) => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .85, ...o });
-  const add = (buf, m, cast = true) => { if (!buf || !buf.i.length) return; const mesh = new THREE.Mesh(buf.build(), m); mesh.castShadow = cast; mesh.receiveShadow = true; group.add(mesh); };
+  const add = (buf, m, cast = true, dekat = 0) => { if (!buf || !buf.i.length) return; const mesh = new THREE.Mesh(buf.build(), m); if (dekat) mesh.userData.dekat = dekat;      // dekat: di HP hanya digambar sampai jarak ini (ringan.js)
+    mesh.castShadow = cast; mesh.receiveShadow = true; group.add(mesh); };
   add(B.plain, mat({ map: T.plain }));
   add(B.ruko, mat({ map: T.ruko }));
   add(B.house, mat({ map: T.house }));
@@ -626,35 +627,36 @@ export function buildKit(map, group, roadDist) {
   add(B.mosque, mat({ map: T.mosque }));
   add(B.roof, mat({ map: T.roof, roughness: .75, side: THREE.DoubleSide }));
   add(B.slab, mat({ map: T.slab, roughness: .95, side: THREE.DoubleSide }));
-  add(B.sign, mat({ map: T.sign, roughness: .5, emissive: 0xffffff, emissiveMap: T.sign, emissiveIntensity: .12 }));
-  add(B.kanopi, mat({ map: T.kanopi, roughness: .45, metalness: .3, side: THREE.DoubleSide }));
-  add(B.kanopiT, mat({ map: T.kanopi, roughness: .3, side: THREE.DoubleSide, transparent: true, opacity: .72, depthWrite: false }), false);
-  add(B.fence, mat({ map: T.fence, alphaTest: .5, side: THREE.DoubleSide, roughness: .5, metalness: .4 }));
-  add(B.gate, mat({ map: T.gate, alphaTest: .5, side: THREE.DoubleSide, roughness: .5, metalness: .4 }));
+  add(B.sign, mat({ map: T.sign, roughness: .5, emissive: 0xffffff, emissiveMap: T.sign, emissiveIntensity: .12 }), true, 150);
+  add(B.kanopi, mat({ map: T.kanopi, roughness: .45, metalness: .3, side: THREE.DoubleSide }), true, 120);
+  add(B.kanopiT, mat({ map: T.kanopi, roughness: .3, side: THREE.DoubleSide, transparent: true, opacity: .72, depthWrite: false }), false, 90);
+  add(B.fence, mat({ map: T.fence, alphaTest: .5, side: THREE.DoubleSide, roughness: .5, metalness: .4 }), true, 90);
+  add(B.gate, mat({ map: T.gate, alphaTest: .5, side: THREE.DoubleSide, roughness: .5, metalness: .4 }), true, 90);
   add(B.yard, mat({ map: T.yard, roughness: .9 }), false);
   add(B.solid, mat({ map: T.plain, roughness: .9 }));
-  add(B.banner, mat({ map: T.banner, side: THREE.DoubleSide, roughness: .8 }));
-  add(B.tarp, mat({ roughness: .7, side: THREE.DoubleSide }));
-  add(B.got, mat({ map: T.got, roughness: .9 }), false);
+  add(B.banner, mat({ map: T.banner, side: THREE.DoubleSide, roughness: .8 }), true, 120);
+  add(B.tarp, mat({ roughness: .7, side: THREE.DoubleSide }), true, 120);
+  add(B.got, mat({ map: T.got, roughness: .9 }), false, 60);
 
   if (tanks.length) {
     const g = new THREE.CylinderGeometry(.55, .55, 1.3, 16); g.translate(0, .65 + .3, 0);
     const im = new THREE.InstancedMesh(g, new THREE.MeshStandardMaterial({ roughness: .5 }), tanks.length);
     const m = new THREE.Matrix4(), c = new THREE.Color();
     tanks.forEach(([x, y, z, k], i) => { m.makeTranslation(x, y, z); im.setMatrixAt(i, m); im.setColorAt(i, c.set(k < .45 ? '#2f5fa8' : k < .8 ? '#e0782c' : '#e9e9e4')); });
-    im.castShadow = true; group.add(im);
+    im.castShadow = true; im.userData.dekat = 120; group.add(im);
   }
+  const kecil = (o, d) => { o.traverse(q => { q.userData.dekat = d; }); group.add(o); };
   for (const [x, y, z, rr] of domes) {
     const d = new THREE.Mesh(new THREE.SphereGeometry(rr, 32, 16, 0, TAU, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x3f7d5a, roughness: .35, metalness: .3 }));
     d.position.set(x, y + .6, z); d.castShadow = true; group.add(d);
   }
-  if (poles.length) group.add(buildPoles(poles, trafos));
+  if (poles.length) kecil(buildPoles(poles, trafos), 130);
   if (cable.length) {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(cable, 3));
-    group.add(new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: 0x151515 })));
+    kecil(new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: 0x151515 })), 110);
   }
-  if (motors.length) group.add(buildMotors(motors));
-  if (carts.length) group.add(buildCarts(carts));
+  if (motors.length) kecil(buildMotors(motors), 70);
+  if (carts.length) kecil(buildCarts(carts), 80);
   return extra;
 }
 

@@ -25,7 +25,7 @@ export const RIDER_DEFAULT = {
 };
 
 export async function loadRiderAssets(glbUrl, manifestUrl) {
-  const tex = u => new THREE.TextureLoader().loadAsync(u), base = manifestUrl.replace(/_parts\.json$/, ''), lite = /_lite/.test(glbUrl);
+  const tex = u => new THREE.TextureLoader().loadAsync(u), base = manifestUrl.replace(/_parts\.json$/, ''), lite = /_(lite|hp)\./.test(glbUrl);
   const [manifest, gltf, skin, brow, hairA, hairB] = await Promise.all([fetch(manifestUrl).then(r => r.json()), loadGLTF(glbUrl), tex(base + (lite ? '_skin_lite.jpg' : '_skin.jpg')), tex(base + '_brow.png'), tex(base + '_hair_a.png'), tex(base + '_hair_b.png')]);
   for (const t of [hairA, hairB]) { t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.anisotropy = lite ? 2 : 8; }
   skin.colorSpace = brow.colorSpace = THREE.SRGBColorSpace; skin.flipY = brow.flipY = false; skin.anisotropy = lite ? 2 : 8;

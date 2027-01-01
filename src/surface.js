@@ -1,3 +1,4 @@
+import { HP } from './ringan.js';
 import { NOISE_GLSL, uNoise, uTime } from './atmos.js';
 
 /* Tambahan shader untuk material standar: aspal basah dengan genangan, dinding kusam, rumput bervariasi. */
@@ -41,7 +42,7 @@ export function wetRoad(m, { puddle = 1, detail = 1, mask = true } = {}) {
       diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.46,.44,.41),gPud);
     }`,
     rough: 'roughnessFactor=mix(mix(roughnessFactor,.40,gDamp),.045,gPud);',
-    normal: `{
+    normal: !mask && HP ? 'normal=normalize((viewMatrix*vec4(0.,1.,0.,0.)).xyz);' : `{
       vec2 w=vWP.xz; mat2 rt=mat2(.8,.6,-.6,.8); float e=.006; vec2 ex=vec2(e,0.), ez=vec2(0.,e);
       #define GR(q) (vnoise(rt*(q)*95.)*.6+vnoise((q)*171.)*.4)
       float vd=length(vViewPosition), amp=mix(.30,.0,gPud)*exp(-vd*vd*.012);

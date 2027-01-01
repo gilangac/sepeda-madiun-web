@@ -42,6 +42,14 @@ export async function loadBikeAssets(glbUrl, manifestUrl, onProgress) {
   return { gltf, manifest };
 }
 
+// gambar dua mata rantai untuk pita rantai di HP
+let LINK = null;
+function linkTex() {
+  if (LINK) return LINK; const c = document.createElement('canvas'); c.width = 64; c.height = 16; const g = c.getContext('2d');
+  g.fillStyle = '#333'; g.fillRect(0, 0, 64, 16); for (const [x, s] of [[1, '#fff'], [33, '#aaa']]) { g.fillStyle = s; g.fillRect(x, 2, 29, 12); g.fillStyle = '#444'; g.beginPath(); g.arc(x + 7, 8, 3, 0, 7); g.arc(x + 22, 8, 3, 0, 7); g.fill(); }
+  LINK = new THREE.CanvasTexture(c); LINK.wrapS = THREE.RepeatWrapping; LINK.colorSpace = THREE.SRGBColorSpace; LINK.anisotropy = 4; return LINK;
+}
+
 export class Bike {
   constructor({ gltf, manifest, simple = false }, cfg) {
     this.simple = simple;                // sepeda teman: lengkung mata rantai lebih sederhana (di layar hanya 1-2 piksel)
@@ -145,6 +153,7 @@ export class Bike {
 
   /* ---------- rantai dinamis (sama dengan penampil) ---------- */
   buildChain() {
+    if (this.simple === 'hp') return this.buildStrap();
     const g = new THREE.Group(), p = this.rig.pitch;
     const mat = new THREE.MeshStandardMaterial({ name: 'MAT_Chain', color: new THREE.Color(.42, .42, .44), metalness: 1, roughness: .3, envMapIntensity: 1.2 });
     const rg = new THREE.CylinderGeometry(.0036, .0036, .0078, this.simple ? 6 : 10); rg.rotateX(Math.PI / 2);
@@ -160,6 +169,24 @@ export class Bike {
     });
     this.model.add(g);
     this.pins = Array.from({ length: MAXL + 1 }, () => new THREE.Vector3());
+  }
+
+  // HP: rantai berupa satu pita yang mengikuti jalurnya; hanya dihitung ulang saat pindah gigi
+  buildStrap() {
+    const mat = new THREE.MeshStandardMaterial({ name: 'MAT_Chain', color: new THREE.Color(.42, .42, .44), metalness: 1, roughness: .3, envMapIntensity: 1.2, side: THREE.DoubleSide, map: linkTex() }), n = this.strapN = 56, I = [], U = [];
+    for (let i = 0; i <= n; i++) for (let k = 0; k < 4; k++) U.push(i / n * 56, k % 3 ? 1 : 0);
+    for (let i = 0; i < n; i++) for (let k = 0; k < 4; k++) { const a = i * 4 + k, b = i * 4 + (k + 1) % 4; I.push(a, b, a + 4, b, b + 4, a + 4); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array((n + 1) * 12), 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array((n + 1) * 12), 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setIndex(I);
+    this.strap = new THREE.Mesh(g, mat); this.strap.frustumCulled = false; this.strap.userData.lepas = true; this.model.add(this.strap);
+    this.matMap.MAT_Chain = [mat]; this.orig.MAT_Chain = { c: mat.color.clone(), m: 1, r: .3 }; this.links = []; this.pins = [V(), V()];
+  }
+  updateStrap() {
+    const n = this.strapN, P = this.strap.geometry.attributes.position, N = this.strap.geometry.attributes.normal, [a, b] = this.pins, L = this.path.len;
+    for (let i = 0; i <= n; i++) {
+      this.sampleAt(i / n * L, a); this.sampleAt(i / n * L + .004, b); const l = Math.hypot(b.x - a.x, b.y - a.y) || 1, nx = -(b.y - a.y) / l, ny = (b.x - a.x) / l;
+      [[1, 1], [1, -1], [-1, -1], [-1, 1]].forEach(([e, f], k) => { P.setXYZ(i * 4 + k, a.x + nx * e * .0042, a.y + ny * e * .0042, a.z + f * .0042); N.setXYZ(i * 4 + k, nx * e * .5, ny * e * .5, f * .85); });
+    }
+    P.needsUpdate = N.needsUpdate = true;
   }
 
   pathBuild(crR, cogR, uj, lj, zRing, zCog) {
@@ -220,6 +247,7 @@ export class Bike {
   }
 
   updateChain() {
+    if (this.strap) { if (this.strapKey !== this.key) { this.strapKey = this.key; this.updateStrap(); } return; }
     const N = this.N, sp = this.path.len / N, pins = this.pins, m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), p = new THREE.Vector3(), s1 = V(1, 1, 1), z = V(0, 0, 1);
     for (let i = 0; i <= N; i++) this.sampleAt(this.chainS + i * sp, pins[i]);
     let no = 0, ni = 0;
@@ -239,7 +267,7 @@ export class Bike {
     if (k && p0) k.position.set(p0.x + uj[0] - r.uj0[0], p0.y + uj[1] - r.uj0[1], p0.z + this.cogZ - r.uj0[2]);
     if (c) c.rotation.z = this.phi - r.phi0;
     const x = V(1, 0, 0);
-    r.rd_mount.forEach((m, i) => {
+    if (this.links.length) r.rd_mount.forEach((m, i) => {
       const ko = r.k_off[i], a = V(...m), b = V(uj[0] + ko[0], uj[1] + ko[1], this.cogZ + r.k_z);
       const d = b.clone().sub(a), ln = d.length(), l = this.links[i];
       l.position.copy(a); l.quaternion.setFromUnitVectors(x, d.divideScalar(ln)); l.scale.set(ln, 1, 1);

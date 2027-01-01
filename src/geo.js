@@ -132,7 +132,7 @@ export function chunkify(root, cell = 128, minTris = 25000) {
   for (const o of jobs) o.isInstancedMesh ? splitInstanced(o, cell) : splitMesh(o, cell);
 }
 const key = (x, z, cell) => Math.floor(x / cell) + ',' + Math.floor(z / cell);
-function copyFlags(a, b) { b.castShadow = a.castShadow; b.receiveShadow = a.receiveShadow; b.renderOrder = a.renderOrder; b.name = a.name; }
+function copyFlags(a, b) { b.castShadow = a.castShadow; b.receiveShadow = a.receiveShadow; b.renderOrder = a.renderOrder; b.name = a.name; Object.assign(b.userData, a.userData); }
 function splitMesh(o, cell) {
   const g = o.geometry;
   o.updateMatrix();
