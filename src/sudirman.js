@@ -51,7 +51,8 @@ export function prepSudirman(map) {
   const apron = (w, ...p) => (map.aprons ||= []).push({ t: 'apron', w, r: 4.5, p, yk: 1, o: 1 }); apron(11.5, 280.5, 145.1, 287.29, 146.28, 303, 148.9); apron(11.5, 289.3, 130, 287.29, 146.28, 285.6, 162); // sudut simpang Tugu membulat lebar (foto: dari zebra sampai Tugu sekitar 20 m)
   apron(8, 274, 139, 285, 129); apron(7, 274, 148, 284, 157); apron(8, 291, 130, 301.5, 143.5); apron(5, 288, 158, 299, 150); map.wide = { x: 291.6, z: 141, arms: [{ ux: -1, uz: 0, ds: 30.4, fwd: 9.6 }, { ux: 0, uz: -1, ds: 11.4, fwd: 7.6 }] }; map.trees = map.trees.filter(t => !map.aprons.some(q => seg2(t[0], t[1], q.p) < q.w / 2 + 1)); map.lamps = map.lamps.filter(t => Math.hypot(t[0] - 287, t[1] - 146) > 24);
   apron(9, 17.5, 212.1, 22.4, 216.2); apron(11, 17.53, 212.13, 19.1, 221.6); apron(12, 104.5, 119.5, 100.2, 127.6);
-  const bad = (x, z) => dist(x, z) < .5 || Object.values(TRAIN).some(q => { const b = get(q); return b && (pointInPoly(x, z, b.p) || seg2(x, z, [...b.p, b.p[0], b.p[1]]) < 1.6); }) || Math.hypot(x - LAMP[0], z - LAMP[1]) < 4 || (x > 296 && x < 318 && z > -212 && z < -180);
+  const kereta = Object.values(TRAIN).map(get).filter(Boolean);      // dicari sekali, bukan untuk tiap pohon dan lampu
+  const bad = (x, z) => dist(x, z) < .5 || kereta.some(b => (pointInPoly(x, z, b.p) || seg2(x, z, [...b.p, b.p[0], b.p[1]]) < 1.6)) || Math.hypot(x - LAMP[0], z - LAMP[1]) < 4 || (x > 296 && x < 318 && z > -212 && z < -180);
   map.trees = map.trees.filter(t => !bad(t[0], t[1]) && !(x => x > 100 && x < 280 && dist(x, t[1]) < 3.6)(t[0])); map.lamps = map.lamps.filter(q => { const x = q[0], d = dist(x, q[1]); return !(x > 27 && x < 282 && d < 5) && !bad(x, q[1]); });
   const mid = x => (zAt(N, x) + zAt(S, x)) / 2;
   // pohon di median: palem di median panjang, dua pohon besar di bak bunga

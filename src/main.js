@@ -453,19 +453,23 @@ function setupLobby() {
 async function start() {
   const prog = (t, f) => { $('loadTxt').textContent = t; $('loadFill').style.width = Math.round(f * 100) + '%'; };
   prog('Memuat peta Madiun…', .05);
+  // semua berkas diminta sekaligus, jadi terunduh selagi kota dibangun
+  let giliran = ''; const maju = (k, t, a, b) => f => { if (giliran === k) prog(t + ' ' + Math.round(f * 100) + '%', a + f * b); }, minta = p => { p.catch(() => {}); return p; };      // galatnya muncul saat ditunggu di bawah
+  const mLite = minta(loadBikeAssets(MOBILE ? BIKE_MINI : BIKE_LITE, BIKE_MANIFEST, maju('teman', 'Memuat sepeda…', .3, MOBILE ? .4 : .3))), mBike = minta(loadBikeAssets(MOBILE ? BIKE_HP : BIKE_GLB, BIKE_MANIFEST, maju('sepeda', 'Memuat sepeda detail…', MOBILE ? .7 : .6, MOBILE ? .25 : .33)));
+  const mRiderLite = minta(loadRiderAssets(MOBILE ? RIDER_HP : RIDER_LITE, RIDER_MANIFEST)), mRider = MOBILE ? mRiderLite : minta(loadRiderAssets(RIDER_GLB, RIDER_MANIFEST));
+  const mPeople = minta(Promise.all([People.load(PEOPLE_GLB), fetch(PEOPLE_MANIFEST).then(r => r.json())])), mNames = fetch(RIDERS_URL).then(r => r.ok ? r.json() : []).catch(() => []);
   const [core, more] = await Promise.all([fetch(MAP_URL).then(r => r.json()), fetch(MAP_ADD).then(r => r.ok ? r.json() : null).catch(() => null)]);
   map = joinMap(core, more);
-  riders = await fetch(RIDERS_URL).then(r => r.ok ? r.json() : []).catch(() => []);
+  riders = await mNames;
   prog('Membangun kota…', .15);
   await new Promise(r => setTimeout(r, 20));
   world = buildWorld(map, scene, renderer, { chunk: Q.chunk, lite: MOBILE });
   cacheShadows(renderer, scene, sun, world.group);
   prog('Memuat sepeda…', .3);
   // teman selalu pakai model ringan; pemain juga di HP
-  liteBike = await loadBikeAssets(MOBILE ? BIKE_MINI : BIKE_LITE, BIKE_MANIFEST, f => prog('Memuat sepeda… ' + Math.round(f * 100) + '%', .3 + f * (MOBILE ? .62 : .3)));
+  giliran = 'teman'; liteBike = await mLite; giliran = 'sepeda';
   pristine = liteBike.gltf.scene.clone(true);
-  const assets = bikeAssets = MOBILE ? { ...await loadBikeAssets(BIKE_HP, BIKE_MANIFEST), simple: 'hp' }
-    : await loadBikeAssets(BIKE_GLB, BIKE_MANIFEST, f => prog('Memuat sepeda detail… ' + Math.round(f * 100) + '%', .6 + f * .33));
+  const assets = bikeAssets = MOBILE ? { ...await mBike, simple: 'hp' } : await mBike; giliran = '';
   const sel = $('rider');
   riders.forEach((r, i) => sel.append(new Option(r.name, i)));
   const saved = +(localStorage.getItem('madiun_rider') || 0);
@@ -473,11 +477,11 @@ async function start() {
   bike = new Bike(assets, riders[sel.value]?.cfg || {});
   scene.add(bike.root);
   prog('Memuat pengendara…', .96);
-  liteRider = await loadRiderAssets(MOBILE ? RIDER_HP : RIDER_LITE, RIDER_MANIFEST);
-  const rAssets = riderAssets = MOBILE ? liteRider : await loadRiderAssets(RIDER_GLB, RIDER_MANIFEST);
+  liteRider = await mRiderLite;
+  const rAssets = riderAssets = await mRider;
   rider = new Rider(rAssets, riders[sel.value]?.rider);
   rider.attach(bike);
-  people = new People(await People.load(PEOPLE_GLB, (await fetch(PEOPLE_MANIFEST).then(r => r.json())).dims), map, world, MOBILE ? { count: 14, far: 60, lite: true } : { count: 34, far: 95 });
+  const [pg, pm] = await mPeople; people = new People({ ...pg, dims: pm.dims }, map, world, MOBILE ? { count: 14, far: 60, lite: true } : { count: 34, far: 95 });
   scene.add(people.group); if (MOBILE) people.base = TK.orang;
   cars = new Traffic(map, world, MOBILE ? { max: 13, far: 125, lite: true } : { max: 28, far: 185 }); trail.cars = cars; scene.add(cars.group);
   slimShadows(bike); lightShadows(people.group); lightShadows(cars.group);
@@ -603,11 +607,21 @@ function adapt(ms) {
   if (nd !== dpr) { dpr = nd; renderer.setPixelRatio(dpr); resize(); }
 }
 const skip = pacer();
+/* Menu terbuka saat main sendiri: permainan berhenti dan gambar terakhir dibiarkan, jadi perangkat beristirahat.
+   Tiap sentuhan atau tombol menjalankannya lagi sebentar supaya hasil pilihan di menu terlihat. Balapan dan main bareng jalan terus. */
+let bangun = 0, diam = false;
+for (const k of ['pointerdown', 'pointerup', 'keydown', 'change', 'resize']) addEventListener(k, () => { bangun = performance.now() + 1500; }, true);
+function jeda(t) {
+  const on = menuOn() && !race.on && !room.net.on && !keys.size && !ptrs.size && performance.now() > bangun;
+  if (on && !diam) audio.update(0, 0, 0, false);                     // desir angin dan bunyi roda ikut berhenti
+  return diam = on;
+}
 function loop(t) {
   requestAnimationFrame(loop);
   if (skip(t)) return;
   const ms = t - last, dt = Math.min(.05, ms / 1000); last = t;
   if (lobby.on) { lobby.tick(dt); return; }
+  if (jeda(t)) return;
   if (!document.hidden && ms < 200) adapt(ms / pace.slow);          // sebelum menggambar: ganti resolusi menghapus kanvas
   step(dt);
   if (post) post.render(uTime.value); else renderer.render(scene, camera);
@@ -703,3 +717,4 @@ function fit(k) { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, 
 function resize() { if (lobby?.on) lobby.dirty = true; else fit(dpr); }
 addEventListener('resize', resize); resize(); if (MOBILE) setTingkat(tingkat);
 window.__game = { music, get lobby() { return lobby; }, get cars() { return cars; }, get room() { return room; }, get race() { return race; }, goTo, adapt, perf, get people() { return people; }, style, audio, ringBell, bubbles, post, trail, group, get world() { return world; }, MOBILE, get dpr() { return dpr; }, get buddies() { return buddies; }, get meLabel() { return meLabel; }, get rider() { return rider; }, get map() { return map; }, get ride() { return ride; }, get bike() { return bike; }, step, keys, touch, camera, renderer, scene };
+window.__siap = true;      // dibaca index.html: kalau tidak pernah terpasang, browsernya tidak bisa menjalankan game

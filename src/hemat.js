@@ -131,7 +131,11 @@ export function mergeParts(root, moving, twins, minR) {
       n.add(mesh); out.push(mesh);
     });
   }
-  return { free() { for (const m of out) { swap.get(m)?.dispose(); swap.delete(m); m.parent?.remove(m); m.geometry.dispose(); } for (const o of jobs) o.layers.set(0); } };
+  // bagian asli yang sudah digabung dan varian yang tidak dipakai dicabut dari model, supaya posisinya tidak dihitung ulang tiap gambar.
+  // Sadel dan setang tetap di tempat: letaknya dibaca pengendara (rider.js)
+  const lepas = []; root.traverse(o => { if (o.isMesh && !o.isInstancedMesh && !o.isSkinnedMesh && !o.userData.lepas && !o.userData.gabung && !o.children.length && !moving.has(o) && !/Saddle|Grips/.test(o.material.name) && (o.layers.mask === 0 || !shown(o, root))) lepas.push([o, o.parent]); });
+  for (const [o, p] of lepas) p.remove(o);
+  return { free() { for (const [o, p] of lepas) p.add(o); for (const m of out) { swap.get(m)?.dispose(); swap.delete(m); m.parent?.remove(m); m.geometry.dispose(); } for (const o of jobs) o.layers.set(0); } };
 }
 function shown(o, root) { for (let n = o; n && n !== root; n = n.parent) if (!n.visible) return false; return true; }
 
