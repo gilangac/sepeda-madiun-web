@@ -1,3 +1,4 @@
+import { guide, hint, installed, iphone } from './pasang.js';
 import * as THREE from 'three';
 import { sunDir, uTime, buildSky } from './atmos.js';
 import { Post } from './post.js';
@@ -171,6 +172,20 @@ $('gDown').onclick = () => shift(-1);
 $('bCam').onclick = () => cycleCam();
 $('bSound').onclick = () => toggleSound();
 $('bMeet').onclick = () => { respawn(); $('bMeet').blur(); };
+// halaman tidak boleh ikut zoom: Safari iPhone mengabaikan user-scalable=no, jadi cubitannya ditolak di sini
+for (const ev of ['gesturestart', 'gesturechange']) document.addEventListener(ev, e => e.preventDefault(), { passive: false });
+document.addEventListener('touchmove', e => { if (e.touches.length > 1 && e.cancelable) e.preventDefault(); }, { passive: false });
+// Ketukan beruntun (tombol lalu bagian lain) dibaca Safari sebagai ketuk dua kali lalu halaman di-zoom; ditolak saat jari diangkat.
+// Tombol bermain memakai pointer event, jadi tidak terganggu. Di tempat lain ketukan keduanya tetap diteruskan sebagai klik.
+let tapAt = -1e9;
+document.addEventListener('touchend', e => {
+  const t = e.target, el = t.nodeType === 1 ? t : t.parentElement, fast = e.timeStamp - tapAt < 400; tapAt = e.timeStamp;
+  if (!e.cancelable || !el) return;
+  if (el.closest('#touch')) { e.preventDefault(); return; }
+  if (!fast || el.closest('select,textarea,input:not([type=checkbox])')) return;
+  e.preventDefault(); const q = e.changedTouches[0], hit = document.elementFromPoint(q.clientX, q.clientY), box = el.closest('button,label,a') || el;
+  if (hit && box.contains(hit)) (el.closest('svg') ? box : el).click?.();
+}, { passive: false });
 // tekan lama di HP: jangan munculkan menu salin/seleksi teks
 for (const ev of ['contextmenu', 'selectstart', 'dragstart']) addEventListener(ev, e => { if (!/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) e.preventDefault(); });
 
@@ -189,7 +204,9 @@ async function toggleFull() {
     else toast('Layar penuh tidak didukung browser ini. Di iPhone: Bagikan → Tambahkan ke Layar Utama.', 7000);
   }
 }
-$('bFull').onclick = () => { if ($('bFull').dataset.tab) window.open(location.href, '_blank'); else toggleFull(); $('bFull').blur(); };
+$('bFull').onclick = () => { if (iphone) guide(); else if ($('bFull').dataset.tab) window.open(location.href, '_blank'); else toggleFull(); $('bFull').blur(); };
+if (installed()) $('bFull').style.display = 'none';      // dibuka dari Layar Utama: sudah tanpa bilah alamat
+hint(toast);
 for (const ev of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(ev, () => {
   if (!$('bFull').dataset.tab) $('bFull').textContent = fsEl() ? 'Keluar layar penuh' : 'Layar penuh';
   setTimeout(resize, 120);
